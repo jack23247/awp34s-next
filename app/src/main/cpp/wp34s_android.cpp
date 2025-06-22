@@ -46,13 +46,14 @@ int android_logString(char *text) {
 /* This is called as MainActivity.wp34sInit() from Java */
 extern "C" JNIEXPORT jint JNICALL
 Java_com_odkq_wp34s_MainActivity_wp34sInit(
+extern "C" JNIEXPORT jstring JNICALL
         JNIEnv *env,
         jobject /* this */) {
     global_env = env;
     jint ret = 0;
 
     init_calculator();
-    return ret;
+    return env->NewStringUTF("0");
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
@@ -87,7 +88,7 @@ Java_com_odkq_wp34s_CalcView_wp34sIsDot(
 
 /* This is called as MainActivity.wp34sPutKey() from Java */
 extern "C" JNIEXPORT jint JNICALL
-Java_com_odkq_wp34s_CalcView_wp34sPutKey(
+Java_com_jack23247_wp34s_CalcView_wp34sPutKey(
         JNIEnv *env,
         jobject /* this */,
         jint key) {
