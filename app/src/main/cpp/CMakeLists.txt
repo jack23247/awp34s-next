@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.22.1)
 
 set (CMAKE_CXX_FLAGS "-DANDROID -DINCLUDE_USER_MODE -I./ -std=c++11")
 
-project(wp34s VERSION 0.0.6)
+project(wp34s VERSION 20250622)
 
 file(GLOB SOURCES
         wp34s_android.cpp
