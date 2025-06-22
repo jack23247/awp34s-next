@@ -75,9 +75,8 @@ public class MainActivity extends AppCompatActivity {
 
         Configuration conf = getResources().getConfiguration();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
-        // setContentView(R.layout.activity_main);
-
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setContentView(new CalcView(this));
         wp34sInit();
     }
