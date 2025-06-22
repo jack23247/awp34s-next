@@ -5,6 +5,7 @@
  * (Bridge between Java and C++)
  *
  * Copyright (C) 2020 Pablo Martin Medrano <pablo@odkq.com>
+ * Copyright (C) 2025 Jacopo Maltagliati <jack23247@pm.me>
  *
  * AWP34S is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,7 +34,7 @@ extern "C" {
 int android_logString(char *text) {
     jstring jTextParam = global_env->NewStringUTF(text);
 
-    jclass activityClass = global_env->FindClass("com/odkq/wp34s/MainActivity");
+    jclass activityClass = global_env->FindClass("com/jack23247/wp34s/MainActivity");
     jmethodID logStringID = global_env->GetStaticMethodID(activityClass, "logString",
                                                           "(Ljava/lang/String;)V");
     if (!logStringID) {
@@ -44,9 +45,8 @@ int android_logString(char *text) {
 }
 
 /* This is called as MainActivity.wp34sInit() from Java */
-extern "C" JNIEXPORT jint JNICALL
-Java_com_odkq_wp34s_MainActivity_wp34sInit(
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_jack23247_wp34s_MainActivity_wp34sInit(
         JNIEnv *env,
         jobject /* this */) {
     global_env = env;
@@ -57,7 +57,7 @@ extern "C" JNIEXPORT jstring JNICALL
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_odkq_wp34s_CalcView_wp34sGetLcdData(
+Java_com_jack23247_wp34s_CalcView_wp34sGetLcdData(
         JNIEnv *env,
         jobject /* this */) {
     //display();
@@ -79,7 +79,7 @@ Java_com_odkq_wp34s_CalcView_wp34sGetLcdData(
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_odkq_wp34s_CalcView_wp34sIsDot(
+Java_com_jack23247_wp34s_CalcView_wp34sIsDot(
         JNIEnv *env,
         jobject /* this */,
         jint n) {

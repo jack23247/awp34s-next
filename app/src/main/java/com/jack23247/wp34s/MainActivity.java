@@ -4,6 +4,7 @@
  * MainActivity.java: Java code for the interface
  *
  * Copyright (C) 2020 Pablo Martin Medrano <pablo@odkq.com>
+ * Copyright (C) 2025 Jacopo Maltagliati <jack23247@pm.me>
  *
  * AWP34S is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,7 +20,7 @@
  * along with 34S.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package com.odkq.wp34s;
+package com.jack23247.wp34s;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -63,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
         // DataDir for the application is writtable without
         // special permissions
         DataDir = Environment.getExternalStorageDirectory() +
-                "/Android/data/com.odkq.wp34s";
+                "/Android/data/com.jack23247.wp34s";
         // Used to load the wp34s C library on application startup.
         System.loadLibrary("wp34s");
     }
