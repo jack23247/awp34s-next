@@ -184,14 +184,16 @@ diff -Naur original/lcd.c new/lcd.c
  #ifdef __GNUC__
  #pragma GCC diagnostic ignored "-Wformat"
  #pragma GCC diagnostic ignored "-Wformat-extra-args"
-@@ -49,14 +55,30 @@
+@@ -49,14 +55,32 @@
  
  /* Some wrapper routines to set segments of the display */
  void set_dot(int n) {
 -        dots[n] = 1;
++    /*
 +    char buffer[256];
 +    sprintf(buffer, "set_dot %d", n);
 +    android_logString(buffer);
++    */
 +    dots[n] = 1;
  }
  void clr_dot(int n) {
@@ -217,7 +219,7 @@ diff -Naur original/lcd.c new/lcd.c
  #else
  
  static const unsigned char lcd_addr[] = {
-@@ -71,7 +93,7 @@
+@@ -71,7 +95,7 @@
  #undef M
  };
  
@@ -226,7 +228,7 @@ diff -Naur original/lcd.c new/lcd.c
  volatile uint32_t *LcdAddr;
  #else
  volatile unsigned int *LcdAddr;
-@@ -79,34 +101,52 @@
+@@ -79,34 +103,52 @@
  
  static int find_dot(int n) {
          unsigned int m;
@@ -286,7 +288,7 @@ diff -Naur original/lcd.c new/lcd.c
          volatile unsigned long long int *p = (volatile unsigned long long int *)AT91C_SLCDC_MEM;
          int i, j;
  
-@@ -200,6 +240,13 @@
+@@ -200,6 +242,13 @@
      	LastDisplayedNumber[NUMBER_LENGTH]=0;
      	xset(LastDisplayedExponent, ' ', EXPONENT_LENGTH);
      	LastDisplayedExponent[EXPONENT_LENGTH]=0;
@@ -300,7 +302,7 @@ diff -Naur original/lcd.c new/lcd.c
  #else
          // terrible code which assumes int are 4 bytes long. Works fine for realbuild and for WINGUI though
  	xset((void *) AT91C_SLCDC_MEM, 0, 4 * 20);
-@@ -219,6 +266,9 @@
+@@ -219,6 +268,9 @@
  	erase();
          MOVE(0, 4);
  #else
@@ -310,7 +312,7 @@ diff -Naur original/lcd.c new/lcd.c
          putchar('\r');
          for (i=0; i<70; i++)
                  putchar(' ');
-@@ -524,7 +574,7 @@
+@@ -524,7 +576,7 @@
  #elif defined(WINGUI)
          void EXPORT UpdateDlgScreen(int force);
          UpdateDlgScreen(1);
@@ -373,7 +375,7 @@ diff -Naur original/storage.c new/storage.c
  static int program_flash( void *destination, void *source, int count )
  {
  	char *name;
-+	char *buffer[1024];
++	char buffer[1024];
  	char *dest = (char *) destination;
  	FILE *f = NULL;
  	int offset;

@@ -236,6 +236,9 @@ to the `jack23247/wp34s-mirror` git submodule (pinned at tag `r3928`):
   (SVN itself is mixed: `xeq.c`, `storage.c`, `display.c` etc. are CRLF;
   `lcd.c`, `lcd.h`, `pretty.c`, `Makefile` are LF). `apply_patch` uses
   `patch --ignore-whitespace` so overlays with mixed EOLs apply cleanly.
-- Still open: findings #1 (`char *buffer[1024]`), #2 (`set_dot` log
-  spam), #4 (cached `JNIEnv*`), #5 (no synchronization), #9–#10 (UI code
-  quality, hardcoded touch geometry).
+- **Findings #1/#2 (bugfixes): applied.** `char *buffer[1024]` corrected to
+  `char buffer[1024]` in the `PATCH` storage.c hunk; `set_dot`'s
+  `android_logString` call commented out in the active `lcd.c` hunk
+  (matching `clr_dot`), removing the per-dot JNI round-trip.
+- Still open: findings #4 (cached `JNIEnv*`), #5 (no synchronization),
+  #9–#10 (UI code quality, hardcoded touch geometry).
