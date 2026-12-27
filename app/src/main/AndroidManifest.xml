@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- android:theme="@style/AppTheme" -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <supports-screens
         android:anyDensity="true"
         android:xlargeScreens="false"

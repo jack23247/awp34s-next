@@ -25,7 +25,9 @@ package com.jack23247.wp34s;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.AssetManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -33,16 +35,29 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -118,8 +133,29 @@ class CalcView extends View {
                                               Used to translate touch coordinates */
     private float ratioWidth = 0.0f;      /* Key-table units per view pixel, x axis */
     private final Rect VIEW_RECT = new Rect(); /* Skin destination: aspect-preserving, centered */
-    private static final float FIT_SCALE = 0.98f; /* Leaves a small border around the calculator */
     private static final int BORDER_COLOR = 0xFF292729; /* Matches the system bars */
+
+    /* Settings dialog palette, sampled from the skin: grey body, orange accents */
+    private static final int DIALOG_BG = 0xFF333333;
+    private static final int DIALOG_ACCENT = 0xFFFFBB33;
+    private static final int DIALOG_TEXT = 0xFFEEEEEE;
+
+    /* Settings (SharedPreferences); long-press on the border opens the dialog */
+    private static final String PREFS_NAME = "wp34s_settings";
+    private static final String KEY_HAPTIC = "haptic_enabled";
+    private static final String KEY_STRENGTH = "haptic_strength";
+    private static final String KEY_BORDER = "border_percent";
+    private static final int DEFAULT_BORDER_PERCENT = 2;
+    private static final int DEFAULT_STRENGTH_PERCENT = 60;
+    private static final int VIBE_DURATION_MS = 25;
+    private static final long SETTINGS_LONG_PRESS_MS = 600;
+    private final SharedPreferences SETTINGS;
+    private final Vibrator VIBRATOR;
+    private boolean hapticEnabled;
+    private int strengthPercent;
+    private int borderPercent;
+    private AlertDialog settingsDialog;
+    private final Runnable SHOW_SETTINGS = this::showSettingsDialog;
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
@@ -134,6 +170,18 @@ class CalcView extends View {
         super(context);
         this.CTX = context;
         loadAssets();
+
+        SETTINGS = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        hapticEnabled = SETTINGS.getBoolean(KEY_HAPTIC, true);
+        strengthPercent = SETTINGS.getInt(KEY_STRENGTH, DEFAULT_STRENGTH_PERCENT);
+        borderPercent = SETTINGS.getInt(KEY_BORDER, DEFAULT_BORDER_PERCENT);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VIBRATOR = ((VibratorManager) context
+                    .getSystemService(Context.VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator();
+        } else {
+            VIBRATOR = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        }
 
         BACKGROUND = Objects.requireNonNull(this.BMP.get("wp34s_V3_highres_modern"));
         Bitmap fullscreen = Objects.requireNonNull(this.BMP.get("fullscreen"));
@@ -214,21 +262,188 @@ class CalcView extends View {
         }
     }
 
-    /* Scale the skin uniformly to fit the view, centered, with a small border.
-       Ratios translate between view pixels and the normalized key-table space. */
+    /* Scale the skin uniformly to fit the view, centered, with the configured
+       border. Ratios translate between view pixels and the normalized
+       key-table space. Called on resize and on border-size changes. */
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        updateViewRect();
+    }
+
+    private void updateViewRect() {
+        int w = getWidth();
+        int h = getHeight();
         if (w == 0 || h == 0) {
             return;
         }
+        float fit = 1f - borderPercent / 100f;
         float s = Math.min(w / (float) BACKGROUND.getWidth(),
-                h / (float) BACKGROUND.getHeight()) * FIT_SCALE;
+                h / (float) BACKGROUND.getHeight()) * fit;
         int dw = Math.round(BACKGROUND.getWidth() * s);
         int dh = Math.round(BACKGROUND.getHeight() * s);
         VIEW_RECT.set((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh);
         ratioWidth = (float) ORIG_WIDTH / VIEW_RECT.width();
         ratioHeight = (float) ORIG_HEIGHT / VIEW_RECT.height();
+        invalidate();
+    }
+
+    /* Key-press vibration at the configured strength; falls back to the
+       platform default haptic when the device has no vibrator. */
+    private void vibrateFeedback() {
+        if (VIBRATOR != null && VIBRATOR.hasVibrator()) {
+            int amplitude = 1 + Math.round(strengthPercent / 100f * 254);
+            VIBRATOR.vibrate(VibrationEffect.createOneShot(VIBE_DURATION_MS, amplitude));
+        } else {
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+    }
+
+    /* Settings dialog: feedback and appearance, applied live.
+       Opens on a long-press in the border area, outside the skin. */
+    private void showSettingsDialog() {
+        if (settingsDialog != null && settingsDialog.isShowing()) {
+            return;
+        }
+        Context c = getContext();
+        float density = getResources().getDisplayMetrics().density;
+        int sidePad = Math.round(24 * density);
+        int gap = Math.round(10 * density);
+        ColorStateList accent = ColorStateList.valueOf(DIALOG_ACCENT);
+
+        LinearLayout layout = new LinearLayout(c);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(sidePad, Math.round(16 * density), sidePad, 0);
+
+        /* Feedback */
+        layout.addView(sectionHeader(c, "Feedback"), spaced(gap));
+
+        CheckBox haptic = new CheckBox(c);
+        haptic.setText("Haptic feedback on key press");
+        haptic.setTextColor(DIALOG_TEXT);
+        haptic.setButtonTintList(accent);
+        haptic.setChecked(hapticEnabled);
+
+        TextView strengthLabel = new TextView(c);
+        strengthLabel.setText("Strength: " + strengthPercent + "%");
+        strengthLabel.setTextColor(DIALOG_TEXT);
+        SeekBar strength = new SeekBar(c);
+        strength.setMax(100);
+        strength.setProgress(strengthPercent);
+        strength.setEnabled(hapticEnabled);
+        strength.setProgressTintList(accent);
+        strength.setThumbTintList(accent);
+        haptic.setOnCheckedChangeListener((v, checked) -> {
+            hapticEnabled = checked;
+            strength.setEnabled(checked);
+            SETTINGS.edit().putBoolean(KEY_HAPTIC, checked).apply();
+            if (checked) {
+                vibrateFeedback();
+            }
+        });
+        strength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (!fromUser) {
+                    return;
+                }
+                strengthLabel.setText("Strength: " + progress + "%");
+                strengthPercent = progress;
+                SETTINGS.edit().putInt(KEY_STRENGTH, progress).apply();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+                if (hapticEnabled) {
+                    vibrateFeedback(); // preview the new strength
+                }
+            }
+        });
+
+        layout.addView(haptic, spaced(gap));
+        layout.addView(strengthLabel, spaced(gap));
+        layout.addView(strength, spaced(gap * 2));
+
+        /* Appearance */
+        layout.addView(sectionHeader(c, "Appearance"), spaced(gap * 2));
+
+        TextView borderLabel = new TextView(c);
+        borderLabel.setText("Border size: " + borderPercent + "%");
+        borderLabel.setTextColor(DIALOG_TEXT);
+        SeekBar border = new SeekBar(c);
+        border.setMax(10);
+        border.setProgress(borderPercent);
+        border.setProgressTintList(accent);
+        border.setThumbTintList(accent);
+        border.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (!fromUser) {
+                    return;
+                }
+                borderLabel.setText("Border size: " + progress + "%");
+                borderPercent = progress;
+                SETTINGS.edit().putInt(KEY_BORDER, progress).apply();
+                updateViewRect(); // live preview
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+            }
+        });
+
+        layout.addView(borderLabel, spaced(gap));
+        layout.addView(border, spaced(gap * 2));
+
+        settingsDialog = new AlertDialog.Builder(c)
+                .setTitle("Settings")
+                .setView(layout)
+                .setPositiveButton("Close", null)
+                .create();
+        settingsDialog.show();
+
+        /* Calculator-style chrome: grey background, orange accents */
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(20 * density);
+        bg.setColor(DIALOG_BG);
+        if (settingsDialog.getWindow() != null) {
+            settingsDialog.getWindow().setBackgroundDrawable(bg);
+        }
+        TextView title = settingsDialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (title != null) {
+            title.setTextColor(DIALOG_ACCENT);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        Button close = settingsDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (close != null) {
+            close.setTextColor(DIALOG_ACCENT);
+        }
+    }
+
+    /* Small caption-styled section header for the settings dialog */
+    private static TextView sectionHeader(Context c, String text) {
+        TextView tv = new TextView(c);
+        tv.setText(text);
+        tv.setTextAppearance(c, android.R.style.TextAppearance_Material_Caption);
+        tv.setTextColor(DIALOG_ACCENT);
+        return tv;
+    }
+
+    /* Layout params with a top margin, for settings dialog rows */
+    private static LinearLayout.LayoutParams spaced(int topMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = topMargin;
+        return lp;
     }
 
     /* The LCD region within the skin: top slice of VIEW_RECT (fullscreen asset ratio) */
@@ -508,7 +723,13 @@ class CalcView extends View {
                     showPressed = true;
                     invalidate();
                     Log.i("WP34S.MainActivity", "action down " + x + " " + y + " key " + curKey);
+                    if (hapticEnabled) {
+                        vibrateFeedback();
+                    }
                     wp34sPutKey(curKey);
+                } else if (!VIEW_RECT.contains((int) e.getX(), (int) e.getY())) {
+                    /* Long-press on the border opens the settings dialog */
+                    postDelayed(SHOW_SETTINGS, SETTINGS_LONG_PRESS_MS);
                 }
                 break;
 
@@ -517,6 +738,7 @@ class CalcView extends View {
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(SHOW_SETTINGS);
                 showPressed = false;
                 invalidate();
                 Log.i("WP34S.MainActivity", "action up");
@@ -527,6 +749,15 @@ class CalcView extends View {
                 return super.onTouchEvent(e);
         }
         return true; // Must return true to receive subsequent UP events
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(SHOW_SETTINGS);
+        if (settingsDialog != null) {
+            settingsDialog.dismiss();
+        }
     }
 
     public native byte[] wp34sGetLcdData();
