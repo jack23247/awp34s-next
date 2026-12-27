@@ -191,7 +191,7 @@ class CalcView extends View {
             VIBRATOR = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
         }
 
-        BACKGROUND = Objects.requireNonNull(this.BMP.get("wp34s_V3_highres_modern"));
+        BACKGROUND = Objects.requireNonNull(this.BMP.get("portrait"));
         Bitmap fullscreen = Objects.requireNonNull(this.BMP.get("fullscreen"));
         LCD_RATIO_HEIGHT = (float) fullscreen.getHeight() / ORIG_HEIGHT;
         DOTS = Bitmap.createBitmap(fullscreen.getWidth(), fullscreen.getHeight(),
@@ -255,7 +255,7 @@ class CalcView extends View {
                 "e2_2", "e2_3", "e2_4", "e2_5", "e2_6", "e2_7", "e3_1",
                 "e3_2", "e3_3", "e3_4", "e3_5", "e3_6", "e3_7",
                 "rad", "rcl", "rpn", "small_equal", "sto", "input",
-                "wp34s_V3_highres_modern", "fullscreen"};
+                "portrait", "fullscreen"};
 
         for (String s : fileList) {
             // Log.i("WP34S.MainActivity", "path " + fileList[i]);
