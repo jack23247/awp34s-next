@@ -1,4 +1,4 @@
-# AWP 34s — Repository Analysis Report
+# awp34s-next — Repository Analysis Report
 
 **Date:** 2026-12-26
 **Repository:** https://github.com/jack23247/awp34s (fork of https://github.com/odkq/awp34s)

@@ -1,5 +1,5 @@
-Building awp34s from source
-===========================
+Building awp34s-next from source
+================================
 
 Requirements
 ------------

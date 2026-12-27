@@ -1,4 +1,4 @@
-# AWP 34s
+# awp34s-next
 
 WP 34s Calculator Port to Android
 
