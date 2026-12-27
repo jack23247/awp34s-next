@@ -136,17 +136,18 @@ static std::string utf8_safe(const char *raw) {
 }
 
 /* Snapshot of the visible stack (X first) for the stack view popup.
- * Unused slots are empty strings. */
+ * Length is the live stack size: 4, or 8 in SSIZE8 mode (A-D follow T). */
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_jack23247_wp34s_CalcView_wp34sGetStack(
         JNIEnv *env,
         jobject /* this */) {
-    char values[4][96];
+    int n = stack_view_size();
+    char values[8][96];
     stack_view_get(values);
 
     jclass strClass = env->FindClass("java/lang/String");
-    jobjectArray result = env->NewObjectArray(4, strClass, env->NewStringUTF(""));
-    for (int i = 0; i < 4; i++) {
+    jobjectArray result = env->NewObjectArray(n, strClass, env->NewStringUTF(""));
+    for (int i = 0; i < n; i++) {
         env->SetObjectArrayElement(result, i, env->NewStringUTF(utf8_safe(values[i]).c_str()));
     }
     return result;

@@ -127,18 +127,24 @@ int xprocess_keycode(int k) {
 }
 
 /* Fill the visible stack registers (X first) for the stack view popup.
+ * 8-level mode adds A, B, C, D below T (firmware REGNAMES order).
  * format_reg does NOT NUL-terminate its output, so zero the buffers first
  * (same convention as the Qt emulator and printer.c). Buffers must be at
  * least 96 bytes: binary integer mode can emit 64 digits. */
 void stack_view_get(char values[][96]) {
     int size = stack_size();
     int i;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < size; i++) {
         memset(values[i], 0, 96);
     }
-    for (i = 0; i < size && i < 4; i++) {
+    for (i = 0; i < size; i++) {
         format_reg(regX_idx + i, values[i]);
     }
+}
+
+/* Number of stack registers stack_view_get() fills: 4 or 8. */
+int stack_view_size(void) {
+    return stack_size();
 }
 
 /* Push clipboard-style text onto the stack; same entry point as the

@@ -33,6 +33,7 @@ extern "C"
     extern int xprocess_keycode(int k);
     extern char *get_datfile(char *datfile, const char *basename);
     extern void stack_view_get(char values[][96]);
+    extern int stack_view_size(void);
     extern void paste_string(const char *text);
 };
 #endif

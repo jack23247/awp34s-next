@@ -983,7 +983,8 @@ class CalcView extends View {
         int gap = Math.round(10 * density);
 
         String[] regs = wp34sGetStack();
-        String[] labels = {"X", "Y", "Z", "T"};
+        /* Firmware REGNAMES order: X Y Z T, then A-D when SSIZE8 is set */
+        String[] labels = {"X", "Y", "Z", "T", "A", "B", "C", "D"};
 
         LinearLayout layout = new LinearLayout(c);
         layout.setOrientation(LinearLayout.VERTICAL);
