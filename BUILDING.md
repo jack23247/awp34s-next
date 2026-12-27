@@ -1,89 +1,74 @@
 Building awp34s from source
 ===========================
 
-There is a Makefile that:
+Requirements
+------------
 
-  - Downloads gradle
-  - Download the original WP 34s code from SVN
-  - Patches the C code (see app/src/main/cpp/PATCH)+
-  - Prepares the cpp/ directory for compilation
-  - Call gradle to build the .apk
+- git (the firmware comes from a git submodule)
+- Android Studio with:
+  - Android SDK, platform API 35
+  - NDK 27.2.12479018
+  - Build-tools 36.0.0
+  - A JDK (Android Studio bundles one; for command-line builds set
+    `JAVA_HOME` to JDK 17+)
+- A host C toolchain and `make` — the firmware Makefile builds code
+  generators (consts, fonts, catalogues). On Debian/Ubuntu:
+  `apt-get install build-essential libncurses-dev`
 
-Linux distribution dependencies
+Getting the firmware
+--------------------
+
+The upstream WP 34s firmware is maintained in the `wp34s/` submodule, a
+mirror of the SourceForge SVN repo where 1 revision = 1 commit = 1 tag
+(e.g. tag `r3928`). The revision this app builds against is pinned twice:
+
+- the submodule pointer in this repo
+- `app/src/main/cpp/WP34S_REVISION`, which `apply_patch` verifies
+
+After a fresh clone:
+
+```bash
+git submodule update --init
+```
+
+Preparing and building
+----------------------
+
+```bash
+cd app/src/main/cpp
+./apply_patch        # copies firmware sources, runs the code generators,
+                     # applies the Android patch overlays
+cd ../..
+./gradlew assembleDebug
+```
+
+The APK ends up in `app/build/outputs/apk/debug/`. Android Studio works
+as usual: open the project, run `apply_patch` once from its terminal,
+then Build.
+
+No network access to SourceForge is needed at build time — everything
+comes from the submodule.
+
+Upgrading the firmware revision
 -------------------------------
 
-Java:
+1. `git -C wp34s fetch --tags` and inspect what changed:
+   `git -C wp34s diff r3928 rNNNN`
+2. `git -C wp34s checkout rNNNN` and update `app/src/main/cpp/WP34S_REVISION`
+3. `./clean_patch && ./apply_patch` — if an overlay hunk no longer applies,
+   rebase it (see `app/src/main/cpp/PROCEDURE`)
+4. Rebuild and smoke-test the app
+5. Commit the new submodule pointer, `WP34S_REVISION` and any rebased
+   overlays together
 
-On Debian 10:
+Modifying the firmware patches
+------------------------------
 
-```apt-get install openjdk-11-jre```
+All Android-specific changes to the firmware live in the patch overlays
+(`PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff`) — never in fetched
+or copied files. The workflow is documented in
+`app/src/main/cpp/PROCEDURE`.
 
-Command line tools: unzip, patch, make, gcc libncurses-dev, subversion
-
-On Debian 10:
-
-```apt-get install patch unzip build-essential libncurses-dev subversion```
-
-Installing Android SDK, Android 29 API, Platform Tools and NDK using commandline tools
---------------------------------------------------------------------------------------
-
-The android SDK and dependencies will take around 10 GB of hard drive space
-
-```
-# Create a directory writable by the user for the android sdk
-sudo mkdir /opt/android-sdk
-sudo chown $(whoami) /opt/android-sdk
-cd /opt/android-sdk
-# Install the commandlintools
-wget https://dl.google.com/android/repository/commandlinetools-linux-6858069_latest.zip
-unzip commandlinetools*.zip
-rm *.zip
-# Set ANDROID_HOME for this and future sessions
-export ANDROID_HOME=/opt/android-sdk
-echo 'export ANDROID_HOME=/opt/android-sdk/' >> ~/.bashrc
-# Somehow cmdline-tools need to be in a subdirectory called 'latest' to work
-mkdir cmdline-tools/latest
-mv cmdline-tools/* cmdline-tools/latest/
-cd cmdline-tools/latest/bin
-# Install API layer, platform tools and ndk
-./sdkmanager 'platforms;android-29' platform-tools ndk-bundle
-```
-
-Compiling everything
---------------------
-
-```
-$ make
-```
-
-This will download gradle, and build the .apk into
-app/build/outputs/apk/release/app-release-unsigned.apk
-
-Using Android Studio
---------------------
-
-Android Studio needs 'gradlew' wrapper in place to use latest gradle and find
-all the files for the project. From a clean repo, you can Make:
-
-```
-make
-make gradlew
-```
-
-To build the apk (that will pull the .c files from SVN) and the gradlew
-wrapper, then you can start studio with
-
-```
-studio.sh .
-```
-
-And it will find all the dependencies
-
-Making back the patch file
---------------------------
-
-Any modifications made to the original .c files are not stored on this
-repository, only a diff with the differences between them and the selected
-revision in SVN_REVISION.
-
-TODO: fix make_patch
+Note: the firmware mirror stores all text files as CRLF; `apply_patch`
+passes `--ignore-whitespace` to `patch` so overlays with mixed line
+endings apply cleanly.

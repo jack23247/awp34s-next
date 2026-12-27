@@ -1,26 +1,60 @@
 #!/bin/bash
-# Apply a PATCH file over the downloaded source code
-# Needs wget, patch, unzip
-REV=$(cat SVN_REVISION)
-if [ ! -d wp34s-code-$REV-trunk ]
-then
-    svn checkout -$REV svn://svn.code.sf.net/p/wp34s/code/trunk/ wp34s-code-$REV-trunk
+# Prepare the WP 34s firmware sources and apply the Android patch overlays.
+#
+# The firmware comes from the wp34s/ git submodule at the repository root
+# (a mirror of the SourceForge SVN repo: 1 revision = 1 commit = 1 tag).
+# The expected revision is pinned in WP34S_REVISION.
+#
+# Needs: git, patch, make and a host C toolchain (the firmware Makefile
+# builds code generators for consts, fonts, catalogues, etc.).
+# Run from this directory (app/src/main/cpp).
+
+set -e
+
+REV=$(cat WP34S_REVISION)
+ROOT=$(git rev-parse --show-toplevel)
+MIRROR="$ROOT/wp34s"
+SRC="$MIRROR/trunk"
+BUILD="wp34s-build-$REV"
+
+if [ ! -d "$SRC" ]; then
+    echo "error: firmware submodule not found at $MIRROR" >&2
+    echo "       Fix with: git submodule update --init" >&2
+    exit 1
 fi
-cd wp34s-code-$REV-trunk
-patch < ../makefile.diff
-patch < ../xeq.diff
+
+# The submodule must be checked out at the pinned revision
+ACTUAL=$(git -C "$MIRROR" describe --tags --exact-match HEAD 2>/dev/null || echo unknown)
+if [ "$ACTUAL" != "$REV" ]; then
+    echo "error: wp34s submodule is at '$ACTUAL', expected '$REV'." >&2
+    echo "       Fix with: git -C wp34s checkout $REV" >&2
+    exit 1
+fi
+
+# Fresh copy of the firmware tree; the submodule itself is never modified
+rm -fR "$BUILD"
+cp -R "$SRC" "$BUILD"
+cd "$BUILD"
+
+# Firmware Makefile tweak (drop -Werror), then build the code generators.
+# The host build directory is Linux64/ on Linux, Darwin/ on macOS.
+patch --ignore-whitespace < ../makefile.diff
 make
-cp -r Linux64/consts/ consts
+HOSTDIR=Linux64
+[ -d "$HOSTDIR" ] || HOSTDIR=Darwin
+cp -r "$HOSTDIR/consts/" consts
 cd ..
 
-mkdir decNumber
-mkdir consts
-ln -s ../decNumber consts
+mkdir -p decNumber consts
+[ -e consts/decNumber ] || ln -s ../decNumber consts
 
 for file in $(cat SVN_MANIFEST)
 do
-    cp wp34s-code-$REV-trunk/$file $file
+    cp "$BUILD/$file" "$file"
 done
-patch -p1 < PATCH
-patch < lcd.c.diff
-patch < lcd.h.diff
+
+# Android overlays. --ignore-whitespace: the mirror stores all text files
+# as CRLF in the blobs, some patch files predate that.
+patch -p1 --ignore-whitespace < PATCH
+patch --ignore-whitespace < lcd.c.diff
+patch --ignore-whitespace < lcd.h.diff

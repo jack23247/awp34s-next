@@ -15,11 +15,14 @@ Signed APKs are provided for your convenience under Releases.
 
 ## Building
 
-You'll need Android Studio on your device. 
+You'll need Android Studio and a host C toolchain (the firmware build runs code generators).
 
-1. Open the project, navigate to `awp34s/app/src/main/cpp/` with the integrated terminal and run `./apply_patch`
-2. Build the application
-3. Profit
+1. Get the firmware submodule: `git submodule update --init` (or clone with `--recursive`)
+2. Navigate to `awp34s/app/src/main/cpp/` with the integrated terminal and run `./apply_patch`
+3. Build the application
+4. Profit
+
+See `BUILDING.md` for details and the firmware revision policy.
 
 ## Acknowledgements
 

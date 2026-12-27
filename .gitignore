@@ -98,3 +98,18 @@ obj/
 .idea/gradle.xml
 .idea/jarRepositories.xml
 .idea/navEditor.xml
+
+# Firmware sources prepared by apply_patch from the wp34s/ submodule.
+# These are generated copies; only the patch overlays are tracked.
+/app/src/main/cpp/decNumber/
+/app/src/main/cpp/consts/
+/app/src/main/cpp/wp34s-build-*/
+/app/src/main/cpp/*.c
+!/app/src/main/cpp/wp34s_wrapper.c
+/app/src/main/cpp/*.h
+!/app/src/main/cpp/wp34s_android.h
+!/app/src/main/cpp/wps34_wrapper.h
+/app/src/main/cpp/*.inc
+/app/src/main/cpp/*.orig
+/app/src/main/cpp/*.rej
+/app/src/main/cpp/xrom.wp34s

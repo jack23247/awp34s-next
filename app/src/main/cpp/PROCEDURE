@@ -1,6 +1,27 @@
-- Copy any changed file safely somewhere
-- ./clean_patch
-- ./apply_patch
+The Android-specific firmware changes live in the patch overlays applied by
+apply_patch: PATCH (bulk), lcd.c.diff, lcd.h.diff, makefile.diff.
+apply_patch patches a scratch copy (wp34s-build-RREV/) of wp34s/trunk;
+the patched results are copied into this directory. The submodule itself
+is never modified.
 
-- Restore any changed file
-- ./make_patch
+To change a firmware file (example: xeq.c):
+
+  ./clean_patch
+  ./apply_patch
+  # edit xeq.c in this directory
+
+To regenerate an overlay, diff the edited file against the pristine copy
+in the scratch build directory:
+
+  diff -u wp34s-build-$(cat WP34S_REVISION)/xeq.c xeq.c
+
+(splice the result into the appropriate overlay file; for PATCH, keep the
+"original/" and "new/" directory layout it uses).
+
+Then verify from scratch:
+
+  ./clean_patch
+  ./apply_patch
+
+Note: the firmware mirror stores text files as CRLF; apply_patch passes
+--ignore-whitespace to patch, so diffs with mixed line endings still apply.
