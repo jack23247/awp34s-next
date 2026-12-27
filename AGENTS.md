@@ -33,7 +33,7 @@
 ## Java, C and build tooling
 
 - App code is Java (package `com.jack23247.wp34s`); native code is C/C++11 built by CMake through the Gradle `externalNativeBuild` wiring. Match the surrounding style of each file.
-- Preserve the existing toolchain: AGP 8.13.2, Gradle wrapper (8.14.5), compileSdk/targetSdk 35, minSdk 29, NDK 27.2, JVM 11. Do not introduce new dependencies without need.
+- Preserve the existing toolchain: AGP 9.5.3, Gradle wrapper (9.6.0), compileSdk/targetSdk 35, minSdk 29, NDK 27.2, JVM 11. Do not introduce new dependencies without need.
 - Let the Gradle wrapper maintain dependency versions; avoid unrelated upgrades.
 - In the JNI layer, never cache `JNIEnv*` for use across threads; keep logging out of per-frame hot paths (JNI calls per display refresh are expensive).
 - New upstream C behavior goes through the patch chain, not through edits to fetched files.

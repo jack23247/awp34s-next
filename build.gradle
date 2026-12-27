@@ -1,6 +1,6 @@
 buildscript {
     ext {
-        gradle_plugin_version = '8.13.2'
+        gradle_plugin_version = '9.5.3'
     }
     repositories {
         google()
