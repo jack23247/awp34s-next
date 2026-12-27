@@ -126,6 +126,27 @@ int xprocess_keycode(int k) {
     return rc;
 }
 
+/* Fill the visible stack registers (X first) for the stack view popup.
+ * format_reg does NOT NUL-terminate its output, so zero the buffers first
+ * (same convention as the Qt emulator and printer.c). Buffers must be at
+ * least 96 bytes: binary integer mode can emit 64 digits. */
+void stack_view_get(char values[][96]) {
+    int size = stack_size();
+    int i;
+    for (i = 0; i < 4; i++) {
+        memset(values[i], 0, 96);
+    }
+    for (i = 0; i < size && i < 4; i++) {
+        format_reg(regX_idx + i, values[i]);
+    }
+}
+
+/* Push clipboard-style text onto the stack; same entry point as the
+ * Qt/Windows emulators. Values are split on whitespace and separators. */
+void paste_string(const char *text) {
+    paste_raw_x(text);
+}
+
 enum shifts shift_down(void) {
     return SHIFT_N;
 }

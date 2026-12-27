@@ -32,5 +32,7 @@ extern "C"
     extern int is_dot_wrapper(int n);
     extern int xprocess_keycode(int k);
     extern char *get_datfile(char *datfile, const char *basename);
+    extern void stack_view_get(char values[][96]);
+    extern void paste_string(const char *text);
 };
 #endif

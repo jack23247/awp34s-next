@@ -24,6 +24,8 @@
 package com.jack23247.wp34s;
 
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
@@ -56,6 +58,7 @@ import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -148,7 +151,7 @@ class CalcView extends View {
     private static final int DEFAULT_BORDER_PERCENT = 2;
     private static final int DEFAULT_STRENGTH_PERCENT = 60;
     private static final int VIBE_DURATION_MS = 25;
-    private static final long SETTINGS_LONG_PRESS_MS = 600;
+    private static final long LONG_PRESS_MS = 600;
     private final SharedPreferences SETTINGS;
     private final Vibrator VIBRATOR;
     private boolean hapticEnabled;
@@ -156,6 +159,8 @@ class CalcView extends View {
     private int borderPercent;
     private AlertDialog settingsDialog;
     private final Runnable SHOW_SETTINGS = this::showSettingsDialog;
+    private AlertDialog stackDialog;
+    private final Runnable SHOW_STACK = this::showStackDialog;
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
@@ -409,20 +414,24 @@ class CalcView extends View {
                 .setPositiveButton("Close", null)
                 .create();
         settingsDialog.show();
+        styleDialog(settingsDialog);
+    }
 
-        /* Calculator-style chrome: grey background, orange accents */
+    /* Calculator-style chrome for popups: grey background, orange title and buttons */
+    private void styleDialog(AlertDialog dialog) {
+        float density = getResources().getDisplayMetrics().density;
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(20 * density);
         bg.setColor(DIALOG_BG);
-        if (settingsDialog.getWindow() != null) {
-            settingsDialog.getWindow().setBackgroundDrawable(bg);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(bg);
         }
-        TextView title = settingsDialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        TextView title = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
         if (title != null) {
             title.setTextColor(DIALOG_ACCENT);
             title.setTypeface(Typeface.DEFAULT_BOLD);
         }
-        Button close = settingsDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Button close = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (close != null) {
             close.setTextColor(DIALOG_ACCENT);
         }
@@ -727,9 +736,12 @@ class CalcView extends View {
                         vibrateFeedback();
                     }
                     wp34sPutKey(curKey);
+                } else if (lcdRect().contains((int) e.getX(), (int) e.getY())) {
+                    /* Long-press on the LCD opens the stack view */
+                    postDelayed(SHOW_STACK, LONG_PRESS_MS);
                 } else if (!VIEW_RECT.contains((int) e.getX(), (int) e.getY())) {
                     /* Long-press on the border opens the settings dialog */
-                    postDelayed(SHOW_SETTINGS, SETTINGS_LONG_PRESS_MS);
+                    postDelayed(SHOW_SETTINGS, LONG_PRESS_MS);
                 }
                 break;
 
@@ -739,6 +751,7 @@ class CalcView extends View {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(SHOW_SETTINGS);
+                removeCallbacks(SHOW_STACK);
                 showPressed = false;
                 invalidate();
                 Log.i("WP34S.MainActivity", "action up");
@@ -755,12 +768,95 @@ class CalcView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         removeCallbacks(SHOW_SETTINGS);
+        removeCallbacks(SHOW_STACK);
         if (settingsDialog != null) {
             settingsDialog.dismiss();
         }
+        if (stackDialog != null) {
+            stackDialog.dismiss();
+        }
+    }
+
+    /* Stack view popup: long-press on the LCD. Long-press a register to copy
+     * its value; the button pushes the clipboard text back onto the stack. */
+    private void showStackDialog() {
+        if (stackDialog != null && stackDialog.isShowing()) {
+            return;
+        }
+        Context c = getContext();
+        float density = getResources().getDisplayMetrics().density;
+        int sidePad = Math.round(24 * density);
+        int gap = Math.round(10 * density);
+
+        String[] regs = wp34sGetStack();
+        String[] labels = {"X", "Y", "Z", "T"};
+
+        LinearLayout layout = new LinearLayout(c);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(sidePad, Math.round(16 * density), sidePad, 0);
+
+        ClipboardManager clipboard = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        for (int i = 0; i < regs.length; i++) {
+            final String label = labels[i];
+            final String value = regs[i];
+
+            LinearLayout row = new LinearLayout(c);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, gap / 2, 0, gap / 2);
+
+            TextView name = new TextView(c);
+            name.setText(label);
+            name.setTextColor(DIALOG_ACCENT);
+            name.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            name.setMinWidth(Math.round(28 * density));
+
+            TextView val = new TextView(c);
+            val.setText(value.isEmpty() ? "-" : value);
+            val.setTextColor(value.isEmpty() ? Color.GRAY : DIALOG_TEXT);
+            val.setTypeface(Typeface.MONOSPACE);
+
+            row.addView(name);
+            row.addView(val, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            row.setOnLongClickListener(v -> {
+                clipboard.setPrimaryClip(ClipData.newPlainText("wp34s", value));
+                Toast.makeText(c, "Copied " + label, Toast.LENGTH_SHORT).show();
+                return true;
+            });
+            layout.addView(row);
+        }
+
+        Button paste = new Button(c);
+        paste.setText("Paste clipboard into stack");
+        paste.setTextColor(DIALOG_ACCENT);
+        paste.setOnClickListener(v -> {
+            ClipData.Item item = clipboard.getPrimaryClip() != null
+                    ? clipboard.getPrimaryClip().getItemAt(0) : null;
+            CharSequence text = item != null ? item.coerceToText(c) : null;
+            if (text != null && !text.toString().isEmpty()) {
+                wp34sPaste(text.toString());
+                stackDialog.dismiss();
+            } else {
+                Toast.makeText(c, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+            }
+        });
+        layout.addView(paste, spaced(gap));
+
+        stackDialog = new AlertDialog.Builder(c)
+                .setTitle("Stack")
+                .setView(layout)
+                .setPositiveButton("Close", null)
+                .create();
+        stackDialog.show();
+        styleDialog(stackDialog);
     }
 
     public native byte[] wp34sGetLcdData();
 
     public native int wp34sPutKey(int key);
+
+    public native String[] wp34sGetStack();
+
+    public native void wp34sPaste(String text);
 }

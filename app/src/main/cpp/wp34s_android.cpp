@@ -115,3 +115,53 @@ Java_com_jack23247_wp34s_CalcView_wp34sPutKey(
     }
     return xprocess_keycode(translated);
 }
+
+/* Firmware text can contain glyph bytes (e.g. 0x9F for infinity), which are
+ * not valid Modified UTF-8 and abort NewStringUTF. Map known glyphs to text
+ * the firmware itself can paste back ("INF" parses via decNumberFromString);
+ * replace anything else non-ASCII. */
+static std::string utf8_safe(const char *raw) {
+    std::string out;
+    for (const char *p = raw; *p; p++) {
+        unsigned char ch = (unsigned char) *p;
+        if (ch < 0x80) {
+            out += (char) ch;
+        } else if (ch == '\237') {
+            out += "INF";
+        } else {
+            out += '?';
+        }
+    }
+    return out;
+}
+
+/* Snapshot of the visible stack (X first) for the stack view popup.
+ * Unused slots are empty strings. */
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_jack23247_wp34s_CalcView_wp34sGetStack(
+        JNIEnv *env,
+        jobject /* this */) {
+    char values[4][96];
+    stack_view_get(values);
+
+    jclass strClass = env->FindClass("java/lang/String");
+    jobjectArray result = env->NewObjectArray(4, strClass, env->NewStringUTF(""));
+    for (int i = 0; i < 4; i++) {
+        env->SetObjectArrayElement(result, i, env->NewStringUTF(utf8_safe(values[i]).c_str()));
+    }
+    return result;
+}
+
+/* Push clipboard text onto the stack via the firmware's paste_raw_x().
+ * Same path the Qt/Windows emulators use for paste. */
+extern "C" JNIEXPORT void JNICALL
+Java_com_jack23247_wp34s_CalcView_wp34sPaste(
+        JNIEnv *env,
+        jobject /* this */,
+        jstring text) {
+    const char *utf = env->GetStringUTFChars(text, nullptr);
+    if (utf != nullptr) {
+        paste_string(utf);
+        env->ReleaseStringUTFChars(text, utf);
+    }
+}
