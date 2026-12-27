@@ -6,8 +6,6 @@
 
 cmake_minimum_required(VERSION 3.22.1)
 
-set (CMAKE_CXX_FLAGS "-DANDROID -DINCLUDE_USER_MODE -I./ -std=c++11")
-
 project(wp34s VERSION 20250622)
 
 file(GLOB SOURCES
@@ -156,3 +154,24 @@ file(GLOB SOURCES
 add_library(wp34s SHARED ${SOURCES})
 find_library(log-lib log)
 target_link_libraries(wp34s ${log-lib})
+
+set_target_properties(wp34s PROPERTIES
+        C_STANDARD 11
+        C_STANDARD_REQUIRED ON
+        CXX_STANDARD 11
+        CXX_STANDARD_REQUIRED ON
+)
+
+target_compile_options(wp34s PRIVATE
+        -Wno-deprecated-declarations
+        -Wno-macro-redefined
+)
+
+# ANDROID is also defined by the NDK toolchain; INCLUDE_USER_MODE is
+# defined unconditionally by features.h. Both are kept explicit here.
+target_compile_definitions(wp34s PUBLIC
+        INCLUDE_USER_MODE
+        ANDROID
+)
+
+target_include_directories(wp34s PRIVATE ./)
