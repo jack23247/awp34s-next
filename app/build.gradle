@@ -1,5 +1,4 @@
 apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.android'
 
 android {
     namespace "com.jack23247.wp34s"
@@ -29,13 +28,17 @@ android {
             path file('src/main/cpp/CMakeLists.txt')
         }
     }
-    kotlinOptions {
-        jvmTarget = '11'
-    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
     }
+}
+
+// androidx pulls kotlin-stdlib-jdk8:1.6.21, whose classes are already in
+// kotlin-stdlib >= 1.8 (the removed Kotlin plugin aligned it to an empty shim)
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
 }
 
 dependencies {
