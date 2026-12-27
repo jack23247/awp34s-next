@@ -18,7 +18,7 @@ Signed APKs are provided for your convenience under Releases.
 You'll need Android Studio and a host C toolchain (the firmware build runs code generators).
 
 1. Get the firmware submodule: `git submodule update --init` (or clone with `--recursive`)
-2. Navigate to `awp34s/app/src/main/cpp/` with the integrated terminal and run `./apply_patch`
+2. Navigate to `patch/` with the integrated terminal and run `./apply_patch`
 3. Build the application
 4. Profit
 

@@ -19,21 +19,22 @@ and renders its LCD segment state on a touchscreen UI.
 ## 2. Key architectural decision: firmware is not vendored
 
 The upstream WP 34s C sources are **not committed to this repository**. They
-are fetched and patched at build time by `app/src/main/cpp/apply_patch`:
+are fetched and patched at build time by `patch/apply_patch`:
 
-1. Check out the firmware at a pinned SVN revision (`SVN_REVISION` = `r3913`)
-   from `svn://svn.code.sf.net/p/wp34s/code/trunk/`.
-2. Apply `makefile.diff` and `xeq.diff` inside the checkout, run its `make`,
-   and harvest the generated `consts/` directory.
+1. Check out the `wp34s/` git submodule (a mirror of the SourceForge SVN
+   repo; 1 revision = 1 commit = 1 tag) at the pinned revision
+   (`patch/WP34S_REVISION` = `r3928`).
+2. Copy `wp34s/trunk` into a scratch dir, apply `makefile.diff`, run its
+   `make`, and harvest the generated `consts/` directory.
 3. Copy the files listed in `SVN_MANIFEST` into `app/src/main/cpp/`.
-4. Apply the large `PATCH` file (509 lines, 10 files) plus `lcd.c.diff` and
-   `lcd.h.diff`.
+4. Apply the `PATCH` overlay (488 lines) plus `lcd.c.diff` and `lcd.h.diff`
+   (`--ignore-whitespace`; the mirror stores text as CRLF).
 5. CMake (NDK 27.2, C++11, `-DANDROID -DINCLUDE_USER_MODE`) compiles ~150 C
    files — firmware, decNumber, and ~110 constant tables — into
    `libwp34s.so`.
 
-Consequence: a build requires network access to SourceForge SVN and the
-`svn`, `patch`, `unzip`, `wget` toolchain (see `BUILDING.md`).
+Consequence: a build needs git, `patch`, `make` and a host C toolchain (see
+`BUILDING.md`); no network access once the submodule is checked out.
 
 ## 3. Layer breakdown
 
@@ -43,8 +44,8 @@ Consequence: a build requires network access to SourceForge SVN and the
 | Constants | `LcdConstants.java` | Java mirror of indices from the C `lcd.h`, maintained manually (file contains its own TODO about automating extraction). |
 | JNI bridge | `wp34s_android.cpp` / `.h` | Three natives: `wp34sInit`, `wp34sGetLcdData` (copies the 400-byte `dots` buffer to Java), `wp34sPutKey` (translates UI key index → firmware keycode via `jtockey[]` table). Also `android_logString` callback into Java. |
 | Firmware glue | `wp34s_wrapper.c` / `wps34_wrapper.h` | `init_calculator()`, persistent-state load (`/data/data/<pkg>/wp34s.dat` via `get_datfile()` reading `/proc/self/cmdline`), stubs for serial/IR (`put_byte`, `open_port`, …), `xprocess_keycode()`. |
-| Patch overlays | `PATCH`, `lcd.c.diff`, `lcd.h.diff`, `xeq.diff`, `makefile.diff` | Adapt upstream firmware to Android (details §4). |
-| Build | `CMakeLists.txt`, `app/build.gradle`, `Makefile` | Gradle/AGP 8.10, compileSdk/targetSdk 35, minSdk 29, JVM 11; legacy Makefile for the SVN fetch flow. |
+| Patch overlays | `patch/PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff` | Adapt upstream firmware to Android (details §4). |
+| Build | `CMakeLists.txt`, `app/build.gradle`, `Makefile` | Gradle/AGP 8.10, compileSdk/targetSdk 35, minSdk 29, JVM 11; top-level Makefile wraps `patch/apply_patch` and `clean_patch`. |
 
 ### 3.1 Rendering pipeline
 
@@ -107,13 +108,11 @@ the redundancy is confusing (see §6, item 3).
 ## 5. Build system
 
 - **Primary:** Gradle with AGP 8.10.0, Gradle wrapper, config cache and
-  parallel builds enabled; Kotlin plugin applied (though the app code is
-  Java); `externalNativeBuild` wired to the CMake script.
-- **Legacy:** the top-level `Makefile` downloads Gradle 6.8.2 and drives the
-  SVN fetch/patch flow. Gradle 6.8.2 cannot run AGP 8.10 (needs Gradle
-  8.11+), so the Makefile's gradle path is effectively dead; only its
-  `apply_patch` and `clean` targets remain meaningful. `BUILDING.md` still
-  describes the old flow (Debian 10, API 29, `ndk-bundle`).
+  parallel builds enabled; `externalNativeBuild` wired to the CMake script.
+  Java only — the Kotlin plugin chain was removed as unused (2026-12-27).
+- **Legacy:** the top-level `Makefile` is a small helper: `prepare`
+  (delegates to `patch/apply_patch`) and `clean` (delegates to
+  `patch/clean_patch`, wipes build dirs).
 - Working tree has uncommitted local modifications to `gradle.properties` and
   `gradle/wrapper/gradle-wrapper.properties` (likely local SDK/tooling paths).
 - `.idea/` project files are committed intentionally (per commit history).
@@ -194,7 +193,8 @@ Items 1–3 are small, safe, independent changes suitable as one commit each.
 ## 8. Repository inventory (non-binary, tracked)
 
 ```
-.gitignore, .idea/* (Android Studio config, committed intentionally)
+.gitignore, .gitmodules, .idea/* (Android Studio config, committed intentionally)
+wp34s/                                     (git submodule: firmware mirror)
 BUILDING.md, Makefile, README.md, TODO.md, privacy_policy.txt
 build.gradle, settings.gradle, gradle.properties, gradle/wrapper/*
 app/build.gradle
@@ -202,10 +202,10 @@ app/src/main/AndroidManifest.xml
 app/src/main/java/com/jack23247/wp34s/MainActivity.java      (612 lines)
 app/src/main/java/com/jack23247/wp34s/LcdConstants.java      (27 lines)
 app/src/main/cpp/CMakeLists.txt                              (158 lines)
-app/src/main/cpp/PATCH                                       (509 lines, 10 files)
-app/src/main/cpp/{lcd.c,lcd.h,xeq,makefile}.diff
 app/src/main/cpp/wp34s_android.{cpp,h}, wp34s_wrapper.c, wps34_wrapper.h
-app/src/main/cpp/{apply_patch,clean_patch,PROCEDURE,SVN_MANIFEST,SVN_REVISION}
+patch/PATCH                                                   (488 lines)
+patch/{lcd.c,lcd.h,makefile}.diff
+patch/{apply_patch,clean_patch,PROCEDURE,SVN_MANIFEST,WP34S_REVISION}
 app/src/main/assets/*.webp                                   (144 files: LCD segments, annunciators, skin)
 app/src/main/res/**                                          (icons, layout, styles)
 doc/{awp34s-a2.jpg, feature.png, icon.png}
@@ -213,7 +213,7 @@ doc/{awp34s-a2.jpg, feature.png, icon.png}
 
 ## 9. Update (2026-12-27): firmware sourcing migration
 
-Sections 2–4 and 6 describe the pre-migration state. Since this report was
+Sections 4 and 6 describe the pre-migration state. Since this report was
 written, the firmware sourcing was migrated from SourceForge SVN checkouts
 to the `jack23247/wp34s-mirror` git submodule (pinned at tag `r3928`):
 
@@ -240,5 +240,9 @@ to the `jack23247/wp34s-mirror` git submodule (pinned at tag `r3928`):
   `char buffer[1024]` in the `PATCH` storage.c hunk; `set_dot`'s
   `android_logString` call commented out in the active `lcd.c` hunk
   (matching `clr_dot`), removing the per-dot JNI round-trip.
+- **Layout (post-migration):** the patch machinery (overlays, apply_patch,
+  clean_patch, SVN_MANIFEST, WP34S_REVISION, PROCEDURE) now lives in the
+  top-level `patch/` directory; `app/src/main/cpp` keeps only
+  CMakeLists.txt, the JNI sources and the generated firmware tree.
 - Still open: findings #4 (cached `JNIEnv*`), #5 (no synchronization),
   #9–#10 (UI code quality, hardcoded touch geometry).

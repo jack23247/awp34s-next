@@ -23,7 +23,7 @@ mirror of the SourceForge SVN repo where 1 revision = 1 commit = 1 tag
 (e.g. tag `r3928`). The revision this app builds against is pinned twice:
 
 - the submodule pointer in this repo
-- `app/src/main/cpp/WP34S_REVISION`, which `apply_patch` verifies
+- `patch/WP34S_REVISION`, which `apply_patch` verifies
 
 After a fresh clone:
 
@@ -35,10 +35,10 @@ Preparing and building
 ----------------------
 
 ```bash
-cd app/src/main/cpp
+cd patch
 ./apply_patch        # copies firmware sources, runs the code generators,
                      # applies the Android patch overlays
-cd ../..
+cd ..
 ./gradlew assembleDebug
 ```
 
@@ -54,9 +54,9 @@ Upgrading the firmware revision
 
 1. `git -C wp34s fetch --tags` and inspect what changed:
    `git -C wp34s diff r3928 rNNNN`
-2. `git -C wp34s checkout rNNNN` and update `app/src/main/cpp/WP34S_REVISION`
+2. `git -C wp34s checkout rNNNN` and update `patch/WP34S_REVISION`
 3. `./clean_patch && ./apply_patch` — if an overlay hunk no longer applies,
-   rebase it (see `app/src/main/cpp/PROCEDURE`)
+   rebase it (see `patch/PROCEDURE`)
 4. Rebuild and smoke-test the app
 5. Commit the new submodule pointer, `WP34S_REVISION` and any rebased
    overlays together
@@ -67,7 +67,7 @@ Modifying the firmware patches
 All Android-specific changes to the firmware live in the patch overlays
 (`PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff`) — never in fetched
 or copied files. The workflow is documented in
-`app/src/main/cpp/PROCEDURE`.
+`patch/PROCEDURE`.
 
 Note: the firmware mirror stores all text files as CRLF; `apply_patch`
 passes `--ignore-whitespace` to `patch` so overlays with mixed line

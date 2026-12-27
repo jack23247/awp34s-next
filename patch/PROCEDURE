@@ -1,19 +1,20 @@
 The Android-specific firmware changes live in the patch overlays applied by
 apply_patch: PATCH (bulk), lcd.c.diff, lcd.h.diff, makefile.diff.
-apply_patch patches a scratch copy (wp34s-build-RREV/) of wp34s/trunk;
-the patched results are copied into this directory. The submodule itself
-is never modified.
+apply_patch (run from this directory) patches a scratch copy
+(wp34s-build-RREV/) of wp34s/trunk; the patched results are copied into
+app/src/main/cpp, next to CMakeLists.txt and the JNI sources. The submodule
+itself is never modified.
 
 To change a firmware file (example: xeq.c):
 
   ./clean_patch
   ./apply_patch
-  # edit xeq.c in this directory
+  # edit app/src/main/cpp/xeq.c
 
 To regenerate an overlay, diff the edited file against the pristine copy
 in the scratch build directory:
 
-  diff -u wp34s-build-$(cat WP34S_REVISION)/xeq.c xeq.c
+  diff -u wp34s-build-$(cat WP34S_REVISION)/xeq.c ../app/src/main/cpp/xeq.c
 
 (splice the result into the appropriate overlay file; for PATCH, keep the
 "original/" and "new/" directory layout it uses).

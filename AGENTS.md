@@ -11,7 +11,7 @@
 
 ## Architectural constraints
 
-- The upstream WP 34s firmware is NOT vendored. It lives in the `wp34s/` git submodule — a mirror of SourceForge SVN where 1 revision = 1 commit = 1 tag — with the firmware sources under `wp34s/trunk/`. The pinned revision is recorded in `app/src/main/cpp/WP34S_REVISION` and verified by `apply_patch`. Never commit prepared/copied firmware sources into `app/src/main/cpp/` — they are generated (gitignored). Never modify files inside the submodule working tree.
+- The upstream WP 34s firmware is NOT vendored. It lives in the `wp34s/` git submodule — a mirror of SourceForge SVN where 1 revision = 1 commit = 1 tag — with the firmware sources under `wp34s/trunk/`. The pinned revision is recorded in `patch/WP34S_REVISION` and verified by `apply_patch`. Never commit prepared/copied firmware sources into `app/src/main/cpp/` — they are generated (gitignored). Never modify files inside the submodule working tree.
 - All modifications to upstream C code live exclusively in the patch overlays: `PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff`. Edit the patches (following `PROCEDURE`), never the fetched files directly. The mirror stores all text files as CRLF in the blobs; apply patches with `--ignore-whitespace` (as `apply_patch` does).
 - When changing patched upstream files, keep every patch hunk applicable to the pinned revision; re-run `./apply_patch` and `./clean_patch` to validate. To bump the firmware revision, follow "Upgrading the firmware revision" in `BUILDING.md` and commit the new submodule pointer, `WP34S_REVISION` and rebased overlays together.
 - Preserve the JNI contract: `MainActivity`/`CalcView` natives (`wp34sInit`, `wp34sGetLcdData`, `wp34sPutKey`, `wp34sIsDot`) must stay in sync with `wp34s_android.cpp` and the Java-side signatures.
@@ -47,11 +47,11 @@
 Run checks proportional to the changes:
 
 ```bash
-# Full native + app build (fetches firmware via SVN; needs network)
+# Full native + app build (after patch/apply_patch)
 ./gradlew assembleDebug
 
 # Validate the patch chain end-to-end from a clean state
-cd app/src/main/cpp && ./clean_patch && ./apply_patch
+cd patch && ./clean_patch && ./apply_patch
 ```
 
 There is no meaningful automated test suite; verify by building and, when UI or rendering changes, launching the app on an emulator or device and exercising the affected keys/display paths.

@@ -103,7 +103,7 @@ obj/
 # These are generated copies; only the patch overlays are tracked.
 /app/src/main/cpp/decNumber/
 /app/src/main/cpp/consts/
-/app/src/main/cpp/wp34s-build-*/
+/patch/wp34s-build-*/
 /app/src/main/cpp/*.c
 !/app/src/main/cpp/wp34s_wrapper.c
 /app/src/main/cpp/*.h

@@ -7,15 +7,18 @@
 #
 # Needs: git, patch, make and a host C toolchain (the firmware Makefile
 # builds code generators for consts, fonts, catalogues, etc.).
-# Run from this directory (app/src/main/cpp).
+# Run from this directory (patch/); the prepared sources are placed in
+# app/src/main/cpp, where CMakeLists.txt consumes them.
 
 set -e
 
+HERE=$(pwd)
 REV=$(cat WP34S_REVISION)
 ROOT=$(git rev-parse --show-toplevel)
 MIRROR="$ROOT/wp34s"
 SRC="$MIRROR/trunk"
-BUILD="wp34s-build-$REV"
+OUT="$ROOT/app/src/main/cpp"
+BUILD="$HERE/wp34s-build-$REV"
 
 if [ ! -d "$SRC" ]; then
     echo "error: firmware submodule not found at $MIRROR" >&2
@@ -43,18 +46,19 @@ make
 HOSTDIR=Linux64
 [ -d "$HOSTDIR" ] || HOSTDIR=Darwin
 cp -r "$HOSTDIR/consts/" consts
-cd ..
+cd "$HERE"
 
-mkdir -p decNumber consts
-[ -e consts/decNumber ] || ln -s ../decNumber consts
+mkdir -p "$OUT/decNumber" "$OUT/consts"
+[ -e "$OUT/consts/decNumber" ] || ln -s ../decNumber "$OUT/consts/decNumber"
 
 for file in $(cat SVN_MANIFEST)
 do
-    cp "$BUILD/$file" "$file"
+    cp "$BUILD/$file" "$OUT/$file"
 done
 
 # Android overlays. --ignore-whitespace: the mirror stores all text files
 # as CRLF in the blobs, some patch files predate that.
-patch -p1 --ignore-whitespace < PATCH
-patch --ignore-whitespace < lcd.c.diff
-patch --ignore-whitespace < lcd.h.diff
+cd "$OUT"
+patch -p1 --ignore-whitespace < "$HERE/PATCH"
+patch --ignore-whitespace < "$HERE/lcd.c.diff"
+patch --ignore-whitespace < "$HERE/lcd.h.diff"
