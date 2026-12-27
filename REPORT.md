@@ -73,10 +73,18 @@ So the LCD is effectively rendered twice: once in C (into bytes), once in Java
 Touch events are converted in `retrieveKey()`: pixel coordinates are scaled
 back into skin-bitmap space and matched against hardcoded row/column
 rectangles (`xup`, `xdown`, `yrow`). The result is a UI index 1–38 with
-deliberate gaps (14, 23, 29, 35 — row 2 holds only 5 keys plus the wide ENTER
-at index 13). JNI `wp34sPutKey()` translates the UI index through `jtockey[]`
+deliberate gaps (only 14; the firmware keycode space additionally skips
+17, 23, 29, 35 — row 2 holds only 5 keys plus the wide ENTER at index 13).
+JNI `wp34sPutKey()` translates the UI index through `J2C_KEY[]`
 to the firmware's `keys.h` constants and calls `xprocess_keycode()`. Key
 release sends `K_RELEASE` (98).
+
+On rotation the activity is *not* recreated (`configChanges` in the manifest,
+so `wp34sInit()` never reruns and calculator state survives); `updateViewRect()`
+picks the skin by orientation. Landscape uses `landscape.webp` with its own
+37-rectangle key table (`retrieveKeyLandscape()`, skin-pixel coordinates) that
+maps to the same UI indices, plus a measured LCD rectangle instead of the
+portrait top-slice.
 
 Pressing the ON key ends up in the patched `shutdown_calc()`, which saves the
 calculator state to `wp34s.dat` and calls `exit(0)` — this is the persistence

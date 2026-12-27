@@ -125,7 +125,8 @@ class CalcView extends View {
     private final Context CTX;            /* Store context */
     private final Handler HANDLER = new Handler(Looper.getMainLooper());  /* Handler for timers */
 
-    private final Bitmap BACKGROUND;  /* Bitmap for the whole interface */
+    private Bitmap BACKGROUND;        /* Active skin: portrait or landscape */
+    private boolean landscape;        /* True while the landscape skin/key table is active */
     private Canvas dotsCanvas;        /* Sub Canvas used for the 6x43 dots grid */
     private final Bitmap DOTS;        /* Bitmap for the dots */
     private final Rect DOTS_RECT;     /* Geometry of the sub-canvas before drawing */
@@ -133,6 +134,7 @@ class CalcView extends View {
     @SuppressWarnings("FieldCanBeLocal")
     private final int ORIG_WIDTH = 800;   /* normalized key-table space, not the bitmap size */
     private final int ORIG_HEIGHT = 1300; /* normalized key-table space, not the bitmap size */
+    /* Landscape key table and LCD live in skin-pixel space (2752x1720) */
     private final float LCD_RATIO_HEIGHT; /* To get Ratio of bitmap vs canvas height */
     private float ratioHeight = 0.0f;     /* Key-table units per view pixel, y axis.
                                               Used to translate touch coordinates */
@@ -259,7 +261,7 @@ class CalcView extends View {
                 "e2_2", "e2_3", "e2_4", "e2_5", "e2_6", "e2_7", "e3_1",
                 "e3_2", "e3_3", "e3_4", "e3_5", "e3_6", "e3_7",
                 "rad", "rcl", "rpn", "small_equal", "sto", "input",
-                "portrait", "fullscreen"};
+                "portrait", "landscape", "fullscreen"};
 
         for (String s : fileList) {
             // Log.i("WP34S.MainActivity", "path " + fileList[i]);
@@ -289,14 +291,24 @@ class CalcView extends View {
         if (w == 0 || h == 0) {
             return;
         }
+        /* Pick the skin for the current orientation; rotation resizes the view
+           without recreating the activity (see manifest configChanges) */
+        boolean land = w > h;
+        if (land != landscape) {
+            landscape = land;
+            BACKGROUND = Objects.requireNonNull(
+                    this.BMP.get(landscape ? "landscape" : "portrait"));
+        }
         float fit = 1f - borderPercent / 100f;
         float s = Math.min(w / (float) BACKGROUND.getWidth(),
                 h / (float) BACKGROUND.getHeight()) * fit;
         int dw = Math.round(BACKGROUND.getWidth() * s);
         int dh = Math.round(BACKGROUND.getHeight() * s);
         VIEW_RECT.set((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh);
-        ratioWidth = (float) ORIG_WIDTH / VIEW_RECT.width();
-        ratioHeight = (float) ORIG_HEIGHT / VIEW_RECT.height();
+        float normW = landscape ? BACKGROUND.getWidth() : ORIG_WIDTH;
+        float normH = landscape ? BACKGROUND.getHeight() : ORIG_HEIGHT;
+        ratioWidth = normW / VIEW_RECT.width();
+        ratioHeight = normH / VIEW_RECT.height();
         invalidate();
     }
 
@@ -483,8 +495,18 @@ class CalcView extends View {
         return lp;
     }
 
-    /* The LCD region within the skin: top slice of VIEW_RECT (fullscreen asset ratio) */
+    /* The LCD region within the skin: portrait is the top slice of VIEW_RECT
+       (fullscreen asset ratio); landscape is the display area at the top left,
+       measured from landscape.webp in skin pixels. Same ~3.2 aspect, so the
+       798x230 segment overlays stretch consistently in both orientations. */
     private Rect lcdRect() {
+        if (landscape) {
+            return new Rect(
+                    VIEW_RECT.left + Math.round(66f / ratioWidth),
+                    VIEW_RECT.top + Math.round(28f / ratioHeight),
+                    VIEW_RECT.left + Math.round(1506f / ratioWidth),
+                    VIEW_RECT.top + Math.round(481f / ratioHeight));
+        }
         return new Rect(VIEW_RECT.left, VIEW_RECT.top, VIEW_RECT.right,
                 VIEW_RECT.top + Math.round(VIEW_RECT.height() * LCD_RATIO_HEIGHT));
     }
@@ -544,6 +566,9 @@ class CalcView extends View {
                   0      1     2     3     4
      */
     private int retrieveKey(int x, int y) {
+        if (landscape) {
+            return retrieveKeyLandscape(x, y);
+        }
         /* Abscise points of corners of buttons on top three rows */
         final int[] X_UP = {18, 137, 147, 266, 276, 395, 405, 524, 533, 653, 662, 782};
         /* Abscise points of corners of buttons on bottom four rows */
@@ -593,6 +618,70 @@ class CalcView extends View {
         } else {
             return col + ((row - 3) * 5) + 19;
         }
+    }
+
+    /* Landscape key table: {left, top, right, bottom, uiIndex} in skin pixels
+       (2752x1720), measured from landscape.webp. UI indices match the portrait
+       table so the J2C_KEY contract is untouched. ENTER spans rows 3-4. */
+    private static final int[] KEY_RECTS_LANDSCAPE = {
+            /* row 1 */
+            72, 594, 279, 757, 1,      /* A   */
+            322, 594, 529, 757, 2,     /* B   */
+            570, 594, 777, 757, 3,     /* C   */
+            820, 594, 1027, 757, 4,    /* D   */
+            1068, 594, 1275, 757, 5,   /* CONV */
+            1318, 594, 1525, 757, 6,   /* CPX */
+            1590, 594, 1843, 757, 20,  /* 7 */
+            1868, 594, 2121, 757, 21,  /* 8 */
+            2146, 594, 2399, 757, 22,  /* 9 */
+            2424, 594, 2677, 757, 23,  /* / */
+            /* row 2 */
+            72, 860, 279, 1023, 7,     /* STO */
+            322, 860, 529, 1023, 8,    /* RCL */
+            570, 860, 777, 1023, 9,    /* R/down */
+            820, 860, 1027, 1023, 15,  /* x>=y */
+            1068, 860, 1275, 1023, 16, /* +/- */
+            1318, 860, 1525, 1023, 17, /* EEX */
+            1590, 860, 1843, 1023, 25, /* 4 */
+            1868, 860, 2121, 1023, 26, /* 5 */
+            2146, 860, 2399, 1023, 27, /* 6 */
+            2424, 860, 2677, 1023, 28, /* x */
+            /* row 3 */
+            72, 1150, 279, 1313, 19,   /* XEQ */
+            322, 1150, 529, 1313, 24,  /* up */
+            570, 1150, 777, 1313, 29,  /* down */
+            820, 1150, 1275, 1313, 18, /* CLx (wide) */
+            1590, 1150, 1843, 1313, 30, /* 1 */
+            1868, 1150, 2121, 1313, 31, /* 2 */
+            2146, 1150, 2399, 1313, 32, /* 3 */
+            2424, 1150, 2677, 1313, 33, /* - */
+            /* row 4 */
+            72, 1428, 279, 1591, 34,   /* EXIT */
+            320, 1428, 529, 1591, 10,  /* f */
+            570, 1428, 779, 1593, 11,  /* g */
+            820, 1428, 1027, 1593, 12, /* h */
+            1068, 1428, 1275, 1591, 37, /* R/S */
+            1590, 1428, 2121, 1591, 35, /* 0 (wide) */
+            2146, 1428, 2399, 1591, 36, /* . */
+            2424, 1428, 2677, 1591, 38, /* + */
+            /* ENTER, vertical, spans rows 3-4 */
+            1318, 1150, 1525, 1591, 13,
+    };
+
+    /* Landscape hit test: linear scan of the key table (37 entries) */
+    private int retrieveKeyLandscape(int x, int y) {
+        final int[] t = KEY_RECTS_LANDSCAPE;
+        for (int i = 0; i < t.length; i += 5) {
+            if (x >= t[i] && x <= t[i + 2] && y >= t[i + 1] && y <= t[i + 3]) {
+                keyLeft = t[i];
+                keyTop = t[i + 1];
+                keyRight = t[i + 2];
+                keyBottom = t[i + 3];
+                Log.i("WP34S.MainActivity", "land key " + t[i + 4]);
+                return t[i + 4];
+            }
+        }
+        return 0;
     }
 
     /* Return the row, common to all keys */
