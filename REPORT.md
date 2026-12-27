@@ -40,7 +40,7 @@ Consequence: a build needs git, `patch`, `make` and a host C toolchain (see
 
 | Layer | Files | Responsibility |
 |---|---|---|
-| Java UI | `MainActivity.java` (612 lines) | Single `AppCompatActivity` + custom `CalcView`. Loads ~144 webp assets (LCD segments, annunciators, calculator skin), renders the LCD from a 400-byte buffer, maps touch coordinates to a 39-key grid via hardcoded pixel tables, forwards keycodes via JNI. |
+| Java UI | `MainActivity.java` (524 lines) | Single `AppCompatActivity` + custom `CalcView`. Loads ~144 webp assets (LCD segments, annunciators, calculator skin), renders the LCD from a 400-byte buffer, maps touch coordinates to a 39-key grid via hardcoded pixel tables, forwards keycodes via JNI. |
 | Constants | `LcdConstants.java` | Java mirror of indices from the C `lcd.h`, maintained manually (file contains its own TODO about automating extraction). |
 | JNI bridge | `wp34s_android.cpp` / `.h` | Three natives: `wp34sInit`, `wp34sGetLcdData` (copies the 400-byte `dots` buffer to Java), `wp34sPutKey` (translates UI key index → firmware keycode via `jtockey[]` table). Also `android_logString` callback into Java. |
 | Firmware glue | `wp34s_wrapper.c` / `wps34_wrapper.h` | `init_calculator()`, persistent-state load (`/data/data/<pkg>/wp34s.dat` via `get_datfile()` reading `/proc/self/cmdline`), stubs for serial/IR (`put_byte`, `open_port`, …), `xprocess_keycode()`. |
@@ -199,7 +199,7 @@ BUILDING.md, Makefile, README.md, TODO.md, privacy_policy.txt
 build.gradle, settings.gradle, gradle.properties, gradle/wrapper/*
 app/build.gradle
 app/src/main/AndroidManifest.xml
-app/src/main/java/com/jack23247/wp34s/MainActivity.java      (612 lines)
+app/src/main/java/com/jack23247/wp34s/MainActivity.java      (524 lines)
 app/src/main/java/com/jack23247/wp34s/LcdConstants.java      (27 lines)
 app/src/main/cpp/CMakeLists.txt                              (158 lines)
 app/src/main/cpp/wp34s_android.{cpp,h}, wp34s_wrapper.c, wps34_wrapper.h
@@ -246,3 +246,33 @@ to the `jack23247/wp34s-mirror` git submodule (pinned at tag `r3928`):
   CMakeLists.txt, the JNI sources and the generated firmware tree.
 - Still open: findings #4 (cached `JNIEnv*`), #5 (no synchronization),
   #9–#10 (UI code quality, hardcoded touch geometry).
+
+## 10. Update (2026-12-27): integration of odkq/awp34s PR #7
+
+The portable parts of PR #7 ("Enhance UI with new skin and support
+stopwatch" by megatops / Ding Zhaojie) were integrated into the
+submodule-based tree; the PR's SVN r3927 bump, `xeq.diff` rework,
+`mktmpname` variant and SDK-34/Gradle changes were skipped as obsolete or
+already superseded. Ding Zhaojie's copyright lines are preserved in the
+touched files.
+
+- **Stopwatch (STOPW):** the `INCLUDE_STOPWATCH`-disabling hunk was removed
+  from `features.h`; a new `stopwatch.c` hunk makes `getTicker()` use the
+  wall clock on Android. Java posts a heartbeat every 100 ms
+  (`wp34sPutKey(-2)` → `K_HEARTBEAT`); `xprocess_keycode()` now returns
+  "display needs refresh", drives the foreground stopwatch via
+  `KeyCallback`, and blinks the `=` annunciator every `STOPWATCH_BLINK`
+  ticks in the background — mirroring the upstream Qt port.
+- **JNI contract:** `wp34sIsDot` and `xput_key` removed (the `dots[]`
+  buffer is already global); `wp34sPutKey` key table is bounds-checked
+  (`J2C_KEY`); heartbeat logging is suppressed. `AGENTS.md` updated.
+- **UI:** new high-res skin (`wp34s_V3_highres_modern.webp`, 60 KB →
+  305 KB), visual key-press feedback (resolves the §7 UX item), themed
+  system bars, monochrome adaptive launcher icons, resource cleanup
+  (unused `AppTheme`/colors/`activity_main.xml` removed; manifest theme
+  switched to `Theme.AppCompat.DayNight.NoActionBar`). The fork's
+  `FLAG_FULLSCREEN` is kept alongside `setupSystemBars()`.
+- **Build:** CMake moved from `CMAKE_CXX_FLAGS` to per-target standards,
+  definitions and warning flags (commit `0c949b0`).
+- Verification: `assembleDebug` green; on-device testing (STOPW timing,
+  key feedback, skin rendering) pending.

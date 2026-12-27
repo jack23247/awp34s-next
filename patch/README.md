@@ -12,7 +12,7 @@ CMake compiles from `app/src/main/cpp/`.
 |---|---|
 | `WP34S_REVISION` | Pinned submodule tag (currently `r3928`); `apply_patch` refuses to run at any other revision. |
 | `SVN_MANIFEST` | The 190 files harvested into `app/src/main/cpp/`: 54 firmware sources, 24 `decNumber/` files, 112 generated `consts/` tables. (Name is historical; contents are revision-agnostic.) |
-| `PATCH` | Main overlay: 10 upstream files adapted for Android (rundown below). |
+| `PATCH` | Main overlay: 11 upstream files adapted for Android (rundown below). |
 | `lcd.c.diff`, `lcd.h.diff` | Secondary lcd tweaks, applied after `PATCH`. |
 | `makefile.diff` | Drops `-Werror` from the firmware Makefile (host codegen build only). |
 | `apply_patch` | Regenerates everything (see workflow). |
@@ -58,12 +58,13 @@ codegen build in the scratch dir; the Android build uses CMake flags.
 |---|---|
 | `decNumber/decContext.h` | Under `ANDROID`, take `uint64_t` from `<stdint.h>` instead of decNumber's own `long`-based typedefs. |
 | `display.c` | Include `wp34s_android.h`; make `set_IO_annunciator()` a no-op (no serial/IO on Android); force status-grob and font rendering through the per-dot `dot()` matrix path instead of the 64-bit grob registers (`#if 0 // TODO: hack` guards over the `#ifndef CONSOLE` branches); skip the trailing matrix clear. |
-| `features.h` | Don't auto-define `CONSOLE` when `ANDROID` is set; disable `INCLUDE_STOPWATCH` on Android. |
+| `features.h` | Don't auto-define `CONSOLE` when `ANDROID` is set. |
 | `keys.c` | Disable the complex-matrix STO/RCL key remapping (`K_CMPLX`) under `ANDROID`. |
 | `lcd.c` | The core port. Make `dots[400]` a global (upstream keeps it `static` under `USECURSES` only) — this is the display buffer JNI reads. Add `ANDROID` next to `QTGUI`/`IOS` in the `LcdAddr` and init branches; on init, clear `LcdData` and `dots`; call `updateScreen()` like the Qt/iOS ports. Debug logging in `set_dot`/`clr_dot` is commented out (per-dot JNI calls are too expensive for the render path). The hardware-register code below `#if 1 ... #else` is dead but kept for reference. |
 | `lcd.h` | Under `ANDROID`: `extern` the `LcdData` and `dots[400]` buffers (Java's decoding contract mirrors these indices — see `LcdConstants.java`). |
 | `pretty.c` | Add missing `#include "consts.h"` (build fix). |
 | `storage.c` | Redirect the flash/backup region files to app-private storage: `get_region_path()` gains a buffer parameter and resolves through `get_datfile()` (JNI-provided, → `/data/data/<pkg>/`). Comment out `ShowMessage` error dialogs and the `getcwd` call (no usable UI/filesystem semantics). Enable the `mkstemp`-style temp-name branch for `ANDROID` in `mktmpname()`. |
+| `stopwatch.c` | Make `getTicker()` use the wall clock on Android (like CONSOLE/IOS) so STOPW measures time without hardware ticks; the Java-side 100 ms heartbeat (key `-2` → `K_HEARTBEAT`) drives `Ticker`. |
 | `xeq.c` | Add `shutdown_calc()`: save state to `wp34s.dat` via `get_datfile()`, then `exit(0)`. r3928 already calls this from the OFF command (older revisions needed a separate hunk to wire it up). |
 | `xeq.h` | Guard forward-declared enums (`nilop`, `rarg`, `multiops`) with `#ifndef __cplusplus` — not valid C++ declarations. |
 
