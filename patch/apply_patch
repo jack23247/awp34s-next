@@ -56,6 +56,11 @@ do
     cp "$BUILD/$file" "$OUT/$file"
 done
 
+# The create_revision generator asks svnversion / git-svn for the build
+# number; the mirror has neither, so it writes rev 0. Inject the pinned
+# revision so the firmware VERS menu reports the real number.
+printf 'const char SvnRevision[ 4 ] = "%-4s";\n' "${REV#r}" > "$OUT/revision.h"
+
 # Android overlays. --ignore-whitespace: the mirror stores all text files
 # as CRLF in the blobs, some patch files predate that.
 cd "$OUT"

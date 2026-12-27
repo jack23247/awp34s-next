@@ -46,6 +46,12 @@ The APK ends up in `app/build/outputs/apk/debug/`. Android Studio works
 as usual: open the project, run `apply_patch` once from its terminal,
 then Build.
 
+`apply_patch` also replaces the generated `revision.h`: the upstream
+`create_revision` generator asks `svnversion`/`git-svn` for the build
+number, and the git mirror has neither (it would write rev 0). The pinned
+revision from `WP34S_REVISION` is injected instead, so the firmware's
+version display (VERS menu) reports the real number.
+
 No network access to SourceForge is needed at build time — everything
 comes from the submodule.
 
