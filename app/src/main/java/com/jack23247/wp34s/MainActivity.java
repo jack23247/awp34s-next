@@ -24,6 +24,7 @@
 package com.jack23247.wp34s;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -140,6 +141,7 @@ class CalcView extends View {
     private float ratioWidth = 0.0f;      /* Key-table units per view pixel, x axis */
     private final Rect VIEW_RECT = new Rect(); /* Skin destination: aspect-preserving, centered */
     private static final int BORDER_COLOR = 0xFF292729; /* Matches the system bars */
+    private static final int NAVBAR_COLOR = 0xFF272526;
 
     /* Settings dialog palette, sampled from the skin: grey body, orange accents */
     private static final int DIALOG_BG = 0xFF333333;
@@ -152,7 +154,10 @@ class CalcView extends View {
     private static final String KEY_HAPTIC = "haptic_enabled";
     private static final String KEY_STRENGTH = "haptic_strength";
     private static final String KEY_BORDER = "border_percent";
+    private static final String KEY_BG_SHADE = "background_shade";
     private static final int DEFAULT_BORDER_PERCENT = 2;
+    private static final int DEFAULT_BG_SHADE = 100;   /* 100 % = BORDER_COLOR */
+    private static final int BG_SHADE_MAX = 200;
     private static final int DEFAULT_STRENGTH_PERCENT = 60;
     private static final int VIBE_DURATION_MS = 25;
     private static final long LONG_PRESS_MS = 600;
@@ -161,6 +166,8 @@ class CalcView extends View {
     private boolean hapticEnabled;
     private int strengthPercent;
     private int borderPercent;
+    private int bgShadePercent;
+    private int bgColor = BORDER_COLOR;  /* BORDER_COLOR shaded by bgShadePercent */
     private AlertDialog settingsDialog;
     private final Runnable SHOW_SETTINGS = this::showSettingsDialog;
     private AlertDialog stackDialog;
@@ -192,6 +199,8 @@ class CalcView extends View {
         hapticEnabled = SETTINGS.getBoolean(KEY_HAPTIC, true);
         strengthPercent = SETTINGS.getInt(KEY_STRENGTH, DEFAULT_STRENGTH_PERCENT);
         borderPercent = SETTINGS.getInt(KEY_BORDER, DEFAULT_BORDER_PERCENT);
+        bgShadePercent = Math.min(BG_SHADE_MAX, SETTINGS.getInt(KEY_BG_SHADE, DEFAULT_BG_SHADE));
+        applyBgShade();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             VIBRATOR = ((VibratorManager) context
@@ -217,6 +226,25 @@ class CalcView extends View {
         CLEAR_PAINT.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
 
         startHeartbeat();
+    }
+
+    /* Scale the RGB channels of a color by a percentage (alpha untouched) */
+    private static int shadeColor(int color, int percent) {
+        return Color.argb(Color.alpha(color),
+                Math.min(255, Color.red(color) * percent / 100),
+                Math.min(255, Color.green(color) * percent / 100),
+                Math.min(255, Color.blue(color) * percent / 100));
+    }
+
+    /* Recompute the shaded background and follow it with the system bars */
+    private void applyBgShade() {
+        bgColor = shadeColor(BORDER_COLOR, bgShadePercent);
+        if (CTX instanceof Activity) {
+            Window window = ((Activity) CTX).getWindow();
+            window.setStatusBarColor(bgColor);
+            window.setNavigationBarColor(shadeColor(NAVBAR_COLOR, bgShadePercent));
+        }
+        invalidate();
     }
 
     /* The firmware heartbeat ticks every 100 ms and drives display refresh.
@@ -457,7 +485,39 @@ class CalcView extends View {
         });
 
         layout.addView(borderLabel, spaced(gap));
-        layout.addView(border, spaced(gap * 2));
+        layout.addView(border, spaced(gap));
+
+        TextView bgLabel = new TextView(c);
+        bgLabel.setText("Background: " + bgShadePercent + "%");
+        bgLabel.setTextColor(DIALOG_TEXT);
+        SeekBar bg = new SeekBar(c);
+        bg.setMax(BG_SHADE_MAX);
+        bg.setProgress(bgShadePercent);
+        bg.setProgressTintList(accent);
+        bg.setThumbTintList(accent);
+        bg.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (!fromUser) {
+                    return;
+                }
+                bgLabel.setText("Background: " + progress + "%");
+                bgShadePercent = progress;
+                SETTINGS.edit().putInt(KEY_BG_SHADE, progress).apply();
+                applyBgShade(); // live preview
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+            }
+        });
+
+        layout.addView(bgLabel, spaced(gap));
+        layout.addView(bg, spaced(gap * 2));
 
         settingsDialog = new AlertDialog.Builder(c)
                 .setTitle("Settings")
@@ -779,7 +839,7 @@ class CalcView extends View {
         Paint p = DRAW_PAINT;
 
         /* Border area around the calculator */
-        canvas.drawColor(BORDER_COLOR);
+        canvas.drawColor(bgColor);
 
         SRC_RECT.set(0, 0, BACKGROUND.getWidth(), BACKGROUND.getHeight());
         canvas.drawBitmap(BACKGROUND, SRC_RECT, VIEW_RECT, p);
