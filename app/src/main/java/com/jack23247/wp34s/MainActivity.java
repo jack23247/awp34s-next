@@ -148,7 +148,7 @@ class CalcView extends View {
     private static final int DIALOG_ACCENT = 0xFFFFBB33;
     private static final int DIALOG_TEXT = 0xFFEEEEEE;
 
-    /* Settings (SharedPreferences); long-press on the border opens the dialog */
+    /* Settings (SharedPreferences); long-press on the model label opens the dialog */
     private static final String PREFS_NAME = "wp34s_settings";
     private static final String KEY_HAPTIC = "haptic_enabled";
     private static final String KEY_STRENGTH = "haptic_strength";
@@ -163,16 +163,12 @@ class CalcView extends View {
     private int strengthPercent;
     private int borderPercent;
     private AlertDialog settingsDialog;
-    private final Runnable SHOW_SETTINGS = this::showSettingsFromLongPress;
+    private final Runnable SHOW_SETTINGS = this::showSettingsDialog;
     private AlertDialog stackDialog;
     private final Runnable SHOW_STACK = this::showStackDialog;
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
-    /* UI index of the h shift key; its send is deferred so a long-press can
-       open the settings dialog without firing the shift */
-    private static final int KEY_H = 12;
-    private int pendingKey = 0;
     private int keyLeft, keyTop, keyRight, keyBottom; // draw key feedback overlay
     private final float PRESSED_RADIUS; // Corner radius in dp
 
@@ -323,14 +319,8 @@ class CalcView extends View {
         }
     }
 
-    /* Long-press on the h key: the deferred key is consumed, dialog opens */
-    private void showSettingsFromLongPress() {
-        pendingKey = 0;
-        showSettingsDialog();
-    }
-
     /* Settings dialog: feedback and appearance, applied live.
-       Opens on a long-press on the h key. */
+       Opens on a long-press on the model label. */
     private void showSettingsDialog() {
         if (settingsDialog != null && settingsDialog.isShowing()) {
             return;
@@ -620,6 +610,17 @@ class CalcView extends View {
         }
     }
 
+    /* "34s RPN SCIENTIFIC" label touch target (long-press opens settings),
+       measured from the skins with a margin. Portrait in normalized key-table
+       space (800x1300), landscape in skin pixels (2752x1720). */
+    private static final int[] LABEL_RECT_PORTRAIT = {439, 540, 780, 587};
+    private static final int[] LABEL_RECT_LANDSCAPE = {1806, 212, 2408, 289};
+
+    private boolean inLabel(int x, int y) {
+        int[] r = landscape ? LABEL_RECT_LANDSCAPE : LABEL_RECT_PORTRAIT;
+        return x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+    }
+
     /* Landscape key table: {left, top, right, bottom, uiIndex} in skin pixels
        (2752x1720), measured from landscape.webp. UI indices match the portrait
        table so the J2C_KEY contract is untouched. ENTER spans rows 3-4. */
@@ -852,16 +853,13 @@ class CalcView extends View {
                     if (hapticEnabled) {
                         vibrateFeedback();
                     }
-                    if (curKey == KEY_H) {
-                        /* Defer h: sent on release for taps, dropped on long-press */
-                        pendingKey = curKey;
-                        postDelayed(SHOW_SETTINGS, LONG_PRESS_MS);
-                    } else {
-                        wp34sPutKey(curKey);
-                    }
+                    wp34sPutKey(curKey);
                 } else if (lcdRect().contains((int) e.getX(), (int) e.getY())) {
                     /* Long-press on the LCD opens the stack view */
                     postDelayed(SHOW_STACK, LONG_PRESS_MS);
+                } else if (inLabel(x, y)) {
+                    /* Long-press on the model label opens the settings dialog */
+                    postDelayed(SHOW_SETTINGS, LONG_PRESS_MS);
                 }
                 break;
 
@@ -875,11 +873,6 @@ class CalcView extends View {
                 showPressed = false;
                 invalidate();
                 Log.i("WP34S.MainActivity", "action up");
-                if (pendingKey != 0) {
-                    /* Short tap on a deferred key: send it now, with its release */
-                    wp34sPutKey(pendingKey);
-                    pendingKey = 0;
-                }
                 wp34sPutKey(-1);
                 break;
 
