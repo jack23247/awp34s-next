@@ -49,6 +49,40 @@ then Build.
 No network access to SourceForge is needed at build time — everything
 comes from the submodule.
 
+Signed release builds
+---------------------
+
+`./build-signed` (or `make signed`) runs `assembleRelease` and verifies the
+result with `apksigner`. Without signing material it fails with a pointer to
+this section; with it, the signed APK lands in
+`app/build/outputs/apk/release/app-release.apk`.
+
+Signing material comes from either:
+
+- a `keystore.properties` file at the repo root (gitignored — never commit
+  it, and keep the keystore itself out of the repo), or
+- the `WP34S_KEYSTORE`, `WP34S_STORE_PASSWORD`, `WP34S_KEY_ALIAS` and
+  `WP34S_KEY_PASSWORD` environment variables (these take precedence).
+
+`keystore.properties` format (paths are relative to the repo root):
+
+```properties
+storeFile=../keystore/awp34s-next.jks
+storePassword=...
+keyAlias=awp34s-next
+keyPassword=...
+```
+
+To create a fresh keystore (RSA 2048 / SHA256withRSA is a safe default):
+
+```bash
+keytool -genkeypair -v -keystore ../keystore/awp34s-next.jks \
+    -alias awp34s-next -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Keep the keystore and its passwords safe: losing them means losing the
+ability to ship updates that install over previously released builds.
+
 Upgrading the firmware revision
 -------------------------------
 

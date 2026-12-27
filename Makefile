@@ -10,4 +10,7 @@ clean:
 	cd patch && ./clean_patch
 	-rm -fR app/build app/.cxx .gradle
 
-.PHONY: prepare clean
+signed:
+	./build-signed
+
+.PHONY: prepare clean signed

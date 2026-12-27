@@ -114,3 +114,6 @@ obj/
 
 ### macOS ###
 .DS_Store
+
+# Optional release signing credentials (see BUILDING.md)
+/keystore.properties

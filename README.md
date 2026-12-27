@@ -22,6 +22,9 @@ You'll need Android Studio and a host C toolchain (the firmware build runs code 
 3. Build the application
 4. Profit
 
+For a signed release APK run `./build-signed` (needs local signing
+material — see the "Signed release builds" section of `BUILDING.md`).
+
 See `BUILDING.md` for details and the firmware revision policy.
 
 ## Acknowledgements

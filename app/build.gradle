@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+/* Optional release signing. Credentials come from WP34S_* environment
+   variables or a keystore.properties file at the repo root (gitignored,
+   see BUILDING.md). Without them, assembleRelease stays unsigned. */
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def keystorePath = System.getenv('WP34S_KEYSTORE') ?: keystoreProps.getProperty('storeFile')
+
 android {
     namespace "com.jack23247.wp34s"
     compileSdkVersion 35
@@ -13,11 +23,24 @@ android {
         versionName "20250622"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
+    signingConfigs {
+        release {
+            if (keystorePath != null) {
+                storeFile rootProject.file(keystorePath)
+                storePassword System.getenv('WP34S_STORE_PASSWORD') ?: keystoreProps.getProperty('storePassword')
+                keyAlias System.getenv('WP34S_KEY_ALIAS') ?: keystoreProps.getProperty('keyAlias')
+                keyPassword System.getenv('WP34S_KEY_PASSWORD') ?: keystoreProps.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
             debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePath != null) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             debuggable true

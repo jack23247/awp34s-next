@@ -1,0 +1,45 @@
+#!/bin/sh
+# Build a signed release APK.
+#
+# Signing material (see BUILDING.md): a keystore.properties file at the repo
+# root or WP34S_KEYSTORE / WP34S_STORE_PASSWORD / WP34S_KEY_ALIAS /
+# WP34S_KEY_PASSWORD environment variables. Never commit either.
+#
+# Extra arguments are passed through to Gradle, e.g.:
+#   ./build-signed --console=plain
+set -eu
+cd "$(dirname "$0")"
+
+# Fall back to the JDK bundled with Android Studio when JAVA_HOME is unset
+if [ -z "${JAVA_HOME:-}" ] && [ -d "/Applications/Android Studio.app/Contents/jbr" ]; then
+    JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    export JAVA_HOME
+fi
+
+./gradlew assembleRelease "$@"
+
+APK="app/build/outputs/apk/release/app-release.apk"
+if [ ! -f "$APK" ]; then
+    cat >&2 <<'EOF'
+error: no signed APK was produced — signing material is not configured.
+
+Create keystore.properties at the repo root (or export the WP34S_* env
+vars); BUILDING.md has the format and a keytool example for a new keystore.
+EOF
+    exit 1
+fi
+
+# Verify the signature with apksigner from the installed build-tools
+SDK=$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null | tail -1)
+APKSIGNER=$(ls "$SDK"/build-tools/*/apksigner 2>/dev/null | tail -1)
+if [ -n "$APKSIGNER" ]; then
+    "$APKSIGNER" verify --print-certs "$APK" >/dev/null 2>&1 || {
+        echo "error: $APK failed apksigner verification" >&2
+        exit 1
+    }
+    echo "Signature verified ($APKSIGNER)"
+else
+    echo "warning: apksigner not found under $SDK/build-tools — signature not verified" >&2
+fi
+
+echo "Signed APK: $APK"
