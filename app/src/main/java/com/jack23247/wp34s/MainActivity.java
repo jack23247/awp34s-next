@@ -48,6 +48,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -55,6 +56,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -140,6 +142,7 @@ class CalcView extends View {
 
     /* Settings dialog palette, sampled from the skin: grey body, orange accents */
     private static final int DIALOG_BG = 0xFF333333;
+    private static final int DIALOG_BUTTON_BG = 0xFF3E3E3E; /* one step above the dialog background */
     private static final int DIALOG_ACCENT = 0xFFFFBB33;
     private static final int DIALOG_TEXT = 0xFFEEEEEE;
 
@@ -435,6 +438,21 @@ class CalcView extends View {
         if (close != null) {
             close.setTextColor(DIALOG_ACCENT);
         }
+    }
+
+    /* Dark rounded icon button for the calculator-styled popups */
+    private ImageButton iconButton(Context c, int iconRes, String description) {
+        ImageButton b = new ImageButton(c);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(DIALOG_BUTTON_BG);
+        bg.setCornerRadius(12 * getResources().getDisplayMetrics().density);
+        b.setBackground(bg);
+        b.setImageResource(iconRes);
+        b.setColorFilter(DIALOG_ACCENT, PorterDuff.Mode.SRC_IN);
+        b.setContentDescription(description);
+        int pad = Math.round(10 * getResources().getDisplayMetrics().density);
+        b.setPadding(pad, pad, pad, pad);
+        return b;
     }
 
     /* Small caption-styled section header for the settings dialog */
@@ -827,9 +845,28 @@ class CalcView extends View {
             layout.addView(row);
         }
 
-        Button paste = new Button(c);
-        paste.setText("Paste clipboard into stack");
-        paste.setTextColor(DIALOG_ACCENT);
+        /* Icon actions: copy the whole stack, paste the clipboard back */
+        LinearLayout actions = new LinearLayout(c);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+
+        ImageButton copyAll = iconButton(c, R.drawable.ic_content_copy, "Copy all registers");
+        copyAll.setOnClickListener(v -> {
+            StringBuilder stack = new StringBuilder();
+            for (String value : regs) {
+                if (value.isEmpty()) {
+                    continue;
+                }
+                if (stack.length() > 0) {
+                    stack.append('\n');
+                }
+                stack.append(value);
+            }
+            clipboard.setPrimaryClip(ClipData.newPlainText("wp34s", stack.toString()));
+            Toast.makeText(c, "Stack copied", Toast.LENGTH_SHORT).show();
+        });
+
+        ImageButton paste = iconButton(c, R.drawable.ic_content_paste, "Paste clipboard into stack");
         paste.setOnClickListener(v -> {
             ClipData.Item item = clipboard.getPrimaryClip() != null
                     ? clipboard.getPrimaryClip().getItemAt(0) : null;
@@ -841,7 +878,13 @@ class CalcView extends View {
                 Toast.makeText(c, "Clipboard is empty", Toast.LENGTH_SHORT).show();
             }
         });
-        layout.addView(paste, spaced(gap));
+
+        LinearLayout.LayoutParams pasteParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pasteParams.leftMargin = gap;
+        actions.addView(copyAll);
+        actions.addView(paste, pasteParams);
+        layout.addView(actions, spaced(gap));
 
         stackDialog = new AlertDialog.Builder(c)
                 .setTitle("Stack")
