@@ -161,12 +161,16 @@ class CalcView extends View {
     private int strengthPercent;
     private int borderPercent;
     private AlertDialog settingsDialog;
-    private final Runnable SHOW_SETTINGS = this::showSettingsDialog;
+    private final Runnable SHOW_SETTINGS = this::showSettingsFromLongPress;
     private AlertDialog stackDialog;
     private final Runnable SHOW_STACK = this::showStackDialog;
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
+    /* UI index of the h shift key; its send is deferred so a long-press can
+       open the settings dialog without firing the shift */
+    private static final int KEY_H = 12;
+    private int pendingKey = 0;
     private int keyLeft, keyTop, keyRight, keyBottom; // draw key feedback overlay
     private final float PRESSED_RADIUS; // Corner radius in dp
 
@@ -307,8 +311,14 @@ class CalcView extends View {
         }
     }
 
+    /* Long-press on the h key: the deferred key is consumed, dialog opens */
+    private void showSettingsFromLongPress() {
+        pendingKey = 0;
+        showSettingsDialog();
+    }
+
     /* Settings dialog: feedback and appearance, applied live.
-       Opens on a long-press in the border area, outside the skin. */
+       Opens on a long-press on the h key. */
     private void showSettingsDialog() {
         if (settingsDialog != null && settingsDialog.isShowing()) {
             return;
@@ -753,13 +763,16 @@ class CalcView extends View {
                     if (hapticEnabled) {
                         vibrateFeedback();
                     }
-                    wp34sPutKey(curKey);
+                    if (curKey == KEY_H) {
+                        /* Defer h: sent on release for taps, dropped on long-press */
+                        pendingKey = curKey;
+                        postDelayed(SHOW_SETTINGS, LONG_PRESS_MS);
+                    } else {
+                        wp34sPutKey(curKey);
+                    }
                 } else if (lcdRect().contains((int) e.getX(), (int) e.getY())) {
                     /* Long-press on the LCD opens the stack view */
                     postDelayed(SHOW_STACK, LONG_PRESS_MS);
-                } else if (!VIEW_RECT.contains((int) e.getX(), (int) e.getY())) {
-                    /* Long-press on the border opens the settings dialog */
-                    postDelayed(SHOW_SETTINGS, LONG_PRESS_MS);
                 }
                 break;
 
@@ -773,6 +786,11 @@ class CalcView extends View {
                 showPressed = false;
                 invalidate();
                 Log.i("WP34S.MainActivity", "action up");
+                if (pendingKey != 0) {
+                    /* Short tap on a deferred key: send it now, with its release */
+                    wp34sPutKey(pendingKey);
+                    pendingKey = 0;
+                }
                 wp34sPutKey(-1);
                 break;
 
