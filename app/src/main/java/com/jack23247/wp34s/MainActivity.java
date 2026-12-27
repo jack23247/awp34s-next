@@ -25,7 +25,6 @@ package com.jack23247.wp34s;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -62,11 +61,9 @@ public class MainActivity extends AppCompatActivity {
         System.loadLibrary("wp34s");
     }
 
-    @SuppressLint("SourceLockedOrientationActivity")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
@@ -114,12 +111,15 @@ class CalcView extends View {
     private final Rect DOTS_RECT;     /* Geometry of the sub-canvas before drawing */
 
     @SuppressWarnings("FieldCanBeLocal")
-    private final int ORIG_WIDTH = 800;   /* the original skin width */
-    private final int ORIG_HEIGHT = 1300; /* the original skin height */
+    private final int ORIG_WIDTH = 800;   /* normalized key-table space, not the bitmap size */
+    private final int ORIG_HEIGHT = 1300; /* normalized key-table space, not the bitmap size */
     private final float LCD_RATIO_HEIGHT; /* To get Ratio of bitmap vs canvas height */
-    private float ratioHeight = 0.0f;     /* Aspect ratio between bitmap and canvas */
-    private float ratioWidth = 0.0f;      /* Aspect ratio between bitmap and canvas. Those
-                                             are used to get the relative pixel that is clicked */
+    private float ratioHeight = 0.0f;     /* Key-table units per view pixel, y axis.
+                                              Used to translate touch coordinates */
+    private float ratioWidth = 0.0f;      /* Key-table units per view pixel, x axis */
+    private final Rect VIEW_RECT = new Rect(); /* Skin destination: aspect-preserving, centered */
+    private static final float FIT_SCALE = 0.98f; /* Leaves a small border around the calculator */
+    private static final int BORDER_COLOR = 0xFF292729; /* Matches the system bars */
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
@@ -214,6 +214,29 @@ class CalcView extends View {
         }
     }
 
+    /* Scale the skin uniformly to fit the view, centered, with a small border.
+       Ratios translate between view pixels and the normalized key-table space. */
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w == 0 || h == 0) {
+            return;
+        }
+        float s = Math.min(w / (float) BACKGROUND.getWidth(),
+                h / (float) BACKGROUND.getHeight()) * FIT_SCALE;
+        int dw = Math.round(BACKGROUND.getWidth() * s);
+        int dh = Math.round(BACKGROUND.getHeight() * s);
+        VIEW_RECT.set((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh);
+        ratioWidth = (float) ORIG_WIDTH / VIEW_RECT.width();
+        ratioHeight = (float) ORIG_HEIGHT / VIEW_RECT.height();
+    }
+
+    /* The LCD region within the skin: top slice of VIEW_RECT (fullscreen asset ratio) */
+    private Rect lcdRect() {
+        return new Rect(VIEW_RECT.left, VIEW_RECT.top, VIEW_RECT.right,
+                VIEW_RECT.top + Math.round(VIEW_RECT.height() * LCD_RATIO_HEIGHT));
+    }
+
     /* Draw asset by name over the background canvas */
     private void drawAsset(Canvas canvas, Paint p, String name) {
         Bitmap bitmap = this.BMP.get(name);
@@ -222,9 +245,7 @@ class CalcView extends View {
             return;
         }
         Rect subSrc = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
-        Rect clip = canvas.getClipBounds();
-        Rect subDst = new Rect(clip.left, clip.top, clip.right, (int) (clip.bottom * LCD_RATIO_HEIGHT));
-        canvas.drawBitmap(bitmap, subSrc, subDst, p);
+        canvas.drawBitmap(bitmap, subSrc, lcdRect(), p);
     }
 
     /* Clear dot canvas */
@@ -237,9 +258,7 @@ class CalcView extends View {
 
     /* Draw the dots bitmap over the background */
     private void drawDots(Canvas canvas, Paint p) {
-        Rect clip = canvas.getClipBounds();
-        Rect subDst = new Rect(clip.left, clip.top, clip.right, (int) (clip.bottom * LCD_RATIO_HEIGHT));
-        canvas.drawBitmap(DOTS, DOTS_RECT, subDst, p);
+        canvas.drawBitmap(DOTS, DOTS_RECT, lcdRect(), p);
     }
 
     /* Draw a dot (rectangular square) into the dots canvas */
@@ -382,34 +401,25 @@ class CalcView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         canvas.save();
-        Rect clip = canvas.getClipBounds();
-        Log.i("WP34S.MainActivity", String.format(Locale.US, "rect %d %d %d %d", clip.left, clip.right, clip.bottom, clip.top));
         Paint p = new Paint();
 
         p.setAntiAlias(true);
         p.setFilterBitmap(true);
+
+        /* Border area around the calculator */
+        canvas.drawColor(BORDER_COLOR);
+
         Rect src = new Rect(0, 0, BACKGROUND.getWidth(), BACKGROUND.getHeight());
-        canvas.drawBitmap(BACKGROUND, src, clip, p);
+        canvas.drawBitmap(BACKGROUND, src, VIEW_RECT, p);
 
         if (showPressed) {
             canvas.drawRoundRect(
-                    keyLeft / ratioWidth, keyTop / ratioHeight,
-                    keyRight / ratioWidth, keyBottom / ratioHeight,
+                    VIEW_RECT.left + keyLeft / ratioWidth, VIEW_RECT.top + keyTop / ratioHeight,
+                    VIEW_RECT.left + keyRight / ratioWidth, VIEW_RECT.top + keyBottom / ratioHeight,
                     PRESSED_RADIUS, PRESSED_RADIUS, PRESSED_PAINT);
         }
 
-        ratioWidth = (float) ORIG_WIDTH / clip.width();
-        ratioHeight = (float) ORIG_HEIGHT / clip.height();
-
         byte[] data = wp34sGetLcdData();
-
-        StringBuilder buffer = new StringBuilder("in onDraw ");
-        for (int i = 0; i < data.length; i++) {
-            String message = String.format(Locale.US, "[%03d:%02x]", i, data[i]);
-            buffer.append(message);
-        }
-
-        Log.i("WP34S.MainActivity", String.format(Locale.US, "data.length -> %d", data.length));
 
         /* First the digits */
         for (int i = 0; i < LcdConstants.DISPLAY_DIGITS; i++) {
@@ -490,8 +500,9 @@ class CalcView extends View {
     public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                int x = (int) (e.getX() * ratioWidth);
-                int y = (int) (e.getY() * ratioHeight);
+                /* View pixels -> normalized key-table space, relative to the fitted skin */
+                int x = (int) ((e.getX() - VIEW_RECT.left) * ratioWidth);
+                int y = (int) ((e.getY() - VIEW_RECT.top) * ratioHeight);
                 int curKey = retrieveKey(x, y);
                 if (curKey > 0) {
                     showPressed = true;
