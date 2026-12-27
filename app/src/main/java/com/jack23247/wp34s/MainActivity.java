@@ -70,7 +70,6 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -169,6 +168,14 @@ class CalcView extends View {
 
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
+    /* Draw-time scratch objects, reused across frames to keep onDraw
+       allocation-free (GC pressure showed up as jank and CPU load) */
+    private final Paint DRAW_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint DOT_PAINT = new Paint();
+    private final Paint CLEAR_PAINT = new Paint();
+    private final Rect SRC_RECT = new Rect();
+    private final Rect LCD_RECT = new Rect();
+    private final Rect DOT_RECT = new Rect();
     private int keyLeft, keyTop, keyRight, keyBottom; // draw key feedback overlay
     private final float PRESSED_RADIUS; // Corner radius in dp
 
@@ -205,21 +212,50 @@ class CalcView extends View {
         PRESSED_PAINT.setColor(0x66FFFFFF); // Semi-transparent white, 0x66 is about 40% opacity
         PRESSED_PAINT.setStyle(Paint.Style.FILL);
 
-        /* Class to define a timer callback on another thread */
-        Runnable runnableCode = new Runnable() {
-            // Do something here on the main thread
-            // Repeat this the same runnable code block again another 100 ms
-            // 'this' is referencing the Runnable object
-            @Override
-            public void run() {
-                // heartbeat key, "pressed" every 100ms
-                if (wp34sPutKey(-2) == 0) {
-                    invalidate(); // only refresh on screen update
-                }
-                HANDLER.postDelayed(this, 100);
+        DOT_PAINT.setColor(Color.BLACK);
+        DOT_PAINT.setStrokeWidth(0);
+        CLEAR_PAINT.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+
+        startHeartbeat();
+    }
+
+    /* The firmware heartbeat ticks every 100 ms and drives display refresh.
+       It is paused while the window is hidden (background, screen off) so a
+       stopped app does not keep the firmware loop awake. */
+    private boolean heartbeatRunning;
+    private final Runnable HEARTBEAT = new Runnable() {
+        @Override
+        public void run() {
+            // heartbeat key, "pressed" every 100ms
+            if (wp34sPutKey(-2) == 0) {
+                invalidate(); // only refresh on screen update
             }
-        };
-        HANDLER.post(runnableCode);
+            HANDLER.postDelayed(this, 100);
+        }
+    };
+
+    private void startHeartbeat() {
+        if (!heartbeatRunning) {
+            heartbeatRunning = true;
+            HANDLER.post(HEARTBEAT);
+        }
+    }
+
+    private void stopHeartbeat() {
+        if (heartbeatRunning) {
+            heartbeatRunning = false;
+            HANDLER.removeCallbacks(HEARTBEAT);
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE) {
+            startHeartbeat();
+        } else {
+            stopHeartbeat();
+        }
     }
 
     /* Load all the pngs for the different segments on digits and parts of
@@ -491,14 +527,16 @@ class CalcView extends View {
        798x230 segment overlays stretch consistently in both orientations. */
     private Rect lcdRect() {
         if (landscape) {
-            return new Rect(
+            LCD_RECT.set(
                     VIEW_RECT.left + Math.round(66f / ratioWidth),
                     VIEW_RECT.top + Math.round(28f / ratioHeight),
                     VIEW_RECT.left + Math.round(1506f / ratioWidth),
                     VIEW_RECT.top + Math.round(481f / ratioHeight));
+        } else {
+            LCD_RECT.set(VIEW_RECT.left, VIEW_RECT.top, VIEW_RECT.right,
+                    VIEW_RECT.top + Math.round(VIEW_RECT.height() * LCD_RATIO_HEIGHT));
         }
-        return new Rect(VIEW_RECT.left, VIEW_RECT.top, VIEW_RECT.right,
-                VIEW_RECT.top + Math.round(VIEW_RECT.height() * LCD_RATIO_HEIGHT));
+        return LCD_RECT;
     }
 
     /* Draw asset by name over the background canvas */
@@ -508,16 +546,16 @@ class CalcView extends View {
             Log.i("WP34S.MainActivity", "asset " + name + " not found ");
             return;
         }
-        Rect subSrc = new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight());
-        canvas.drawBitmap(bitmap, subSrc, lcdRect(), p);
+        SRC_RECT.set(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        canvas.drawBitmap(bitmap, SRC_RECT, lcdRect(), p);
     }
 
     /* Clear dot canvas */
     private void clearDots() {
-        dotsCanvas = new Canvas(DOTS);
-        final Paint paint = new Paint();
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-        dotsCanvas.drawRect(DOTS_RECT, paint);
+        if (dotsCanvas == null) {
+            dotsCanvas = new Canvas(DOTS);
+        }
+        dotsCanvas.drawRect(DOTS_RECT, CLEAR_PAINT);
     }
 
     /* Draw the dots bitmap over the background */
@@ -527,13 +565,10 @@ class CalcView extends View {
 
     /* Draw a dot (rectangular square) into the dots canvas */
     private void drawDot(int x, int y) {
-        int canvasY = 30 + (11 * y);
         int canvasX = 60 + (10 * x);
-        Paint p = new Paint();
-        p.setColor(Color.BLACK);
-        p.setStrokeWidth(0);
-        Rect rect = new Rect(canvasX, canvasY, canvasX + 9, canvasY + 10);
-        dotsCanvas.drawRect(rect, p);
+        int canvasY = 30 + (11 * y);
+        DOT_RECT.set(canvasX, canvasY, canvasX + 9, canvasY + 10);
+        dotsCanvas.drawRect(DOT_RECT, DOT_PAINT);
     }
 
     /*
@@ -701,33 +736,33 @@ class CalcView extends View {
         return -1;
     }
 
-    private String bitPosToResource(int n) {
-        /*
-         * Converts from LCD Segment names/ indexes to the resources nomenclature
-         * TODO: Change the resources nomenclature to avoid this step*
-         *
-         *         "2"
-         *      --- a:0 ----
-         *      |          |
-         *  "1" f:5        b:1 "3"
-         *      |          |
-         *      +-- g:6 ---+
-         *      |   "7"    |
-         * "6"  e:4        c:2 "4"
-         *      |          |
-         *      +---d:3----+
-         *          "5"       h:7 "dot"
-         *                     i:8 "comma"
-         */
-        String[] resources = {
-                "2", "1", "7", "3", "6", "5", "4", "dot", "comma"
-        };
-        /*       0    1    2    3    4    5    6    7       8     */
-        /*       *         *    *    *    *                       */
-        if (n > resources.length) {
-            return "Error";
+    /* 7-segment bit layout within an asset: a:0 b:1 c:2 d:3 e:4 f:5 g:6,
+       then dot:7 and comma:8 */
+    private static final String[] SEG_RESOURCES = {"2", "1", "7", "3", "6", "5", "4", "dot", "comma"};
+
+    /* Asset names per digit and exponent segment bit, precomputed so that
+       onDraw builds no strings per frame */
+    private static final String[] SEG_NAMES = buildSegNames();
+    private static final String[] EXP_NAMES = buildExpNames();
+
+    private static String[] buildSegNames() {
+        String[] names = new String[LcdConstants.DISPLAY_DIGITS * LcdConstants.SEGS_PER_DIGIT];
+        for (int i = 0; i < LcdConstants.DISPLAY_DIGITS; i++) {
+            for (int b = 0; b < LcdConstants.SEGS_PER_DIGIT; b++) {
+                names[i * LcdConstants.SEGS_PER_DIGIT + b] = (i + 1) + "_" + SEG_RESOURCES[b];
+            }
         }
-        return resources[n];
+        return names;
+    }
+
+    private static String[] buildExpNames() {
+        String[] names = new String[3 * LcdConstants.SEGS_PER_EXP_DIGIT];
+        for (int i = 0; i < 3; i++) {
+            for (int b = 0; b < LcdConstants.SEGS_PER_EXP_DIGIT; b++) {
+                names[i * LcdConstants.SEGS_PER_EXP_DIGIT + b] = "e" + (i + 1) + "_" + SEG_RESOURCES[b];
+            }
+        }
+        return names;
     }
 
     private void drawAssetIf(Canvas canvas, byte[] data, Paint p, String name, int index) {
@@ -739,20 +774,15 @@ class CalcView extends View {
     /* onDraw is called each time the display is refreshed after calling
      * invalidate()
      */
-    @SuppressLint("DrawAllocation")
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.save();
-        Paint p = new Paint();
-
-        p.setAntiAlias(true);
-        p.setFilterBitmap(true);
+        Paint p = DRAW_PAINT;
 
         /* Border area around the calculator */
         canvas.drawColor(BORDER_COLOR);
 
-        Rect src = new Rect(0, 0, BACKGROUND.getWidth(), BACKGROUND.getHeight());
-        canvas.drawBitmap(BACKGROUND, src, VIEW_RECT, p);
+        SRC_RECT.set(0, 0, BACKGROUND.getWidth(), BACKGROUND.getHeight());
+        canvas.drawBitmap(BACKGROUND, SRC_RECT, VIEW_RECT, p);
 
         if (showPressed) {
             canvas.drawRoundRect(
@@ -763,42 +793,28 @@ class CalcView extends View {
 
         byte[] data = wp34sGetLcdData();
 
-        /* First the digits */
+        /* Digits: 9 segment bits each. Dot (7) and comma (8) are mutually
+           exclusive on screen; comma wins when the firmware sets both. */
         for (int i = 0; i < LcdConstants.DISPLAY_DIGITS; i++) {
             int baseBit = i * LcdConstants.SEGS_PER_DIGIT;
-            String baseName = String.format(Locale.US, "%d_", (i + 1));
-            boolean dot = false;
-            boolean comma = false;
-            for (int bitPos = 0; bitPos < LcdConstants.SEGS_PER_DIGIT; bitPos++) {
-                int bb = baseBit + bitPos;
-
-                if (data[bb] != 0x00) {
-                    if (bitPos == 7) {
-                        dot = true;
-                    } else if (bitPos == 8) {
-                        comma = true;
-                    } else {
-                        String asset = baseName + bitPosToResource(bitPos);
-                        drawAsset(canvas, p, asset);
-                    }
+            for (int bitPos = 0; bitPos < 7; bitPos++) {
+                if (data[baseBit + bitPos] != 0x00) {
+                    drawAsset(canvas, p, SEG_NAMES[baseBit + bitPos]);
                 }
             }
-            if (comma) {
-                drawAsset(canvas, p, baseName + "comma");
-            } else if (dot) {
-                drawAsset(canvas, p, baseName + "dot");
+            if (data[baseBit + 8] != 0x00) {
+                drawAsset(canvas, p, SEG_NAMES[baseBit + 8]);
+            } else if (data[baseBit + 7] != 0x00) {
+                drawAsset(canvas, p, SEG_NAMES[baseBit + 7]);
             }
         }
 
         /* The exponent */
         for (int i = 0; i < 3; i++) {
             int baseBit = LcdConstants.SEGS_EXP_BASE + (i * LcdConstants.SEGS_PER_EXP_DIGIT);
-            String baseName = String.format(Locale.US, "e%d_", (i + 1));
             for (int bitPos = 0; bitPos < LcdConstants.SEGS_PER_EXP_DIGIT; bitPos++) {
-                int bb = baseBit + bitPos;
-                if (data[bb] != 0x00) {
-                    String asset = baseName + bitPosToResource(bitPos);
-                    drawAsset(canvas, p, asset);
+                if (data[baseBit + bitPos] != 0x00) {
+                    drawAsset(canvas, p, EXP_NAMES[i * LcdConstants.SEGS_PER_EXP_DIGIT + bitPos]);
                 }
             }
         }

@@ -66,7 +66,10 @@ On every `CalcView.onDraw()`:
    composited over the LCD area.
 
 So the LCD is effectively rendered twice: once in C (into bytes), once in Java
-(bytes → pixels).
+(bytes → pixels). `onDraw` is allocation-free: segment asset names are
+precomputed per digit/exponent bit and paint/rect scratch objects are reused
+across frames. The 100 ms firmware heartbeat that drives refresh is paused
+while the window is hidden and resumes when it becomes visible again.
 
 ### 3.2 Input pipeline
 
