@@ -111,3 +111,6 @@ obj/
 /app/src/main/cpp/*.orig
 /app/src/main/cpp/*.rej
 /app/src/main/cpp/xrom.wp34s
+
+### macOS ###
+.DS_Store
