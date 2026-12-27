@@ -45,7 +45,7 @@ Consequence: a build needs git, `patch`, `make` and a host C toolchain (see
 | JNI bridge | `wp34s_android.cpp` / `.h` | Three natives: `wp34sInit`, `wp34sGetLcdData` (copies the 400-byte `dots` buffer to Java), `wp34sPutKey` (translates UI key index → firmware keycode via `jtockey[]` table). Also `android_logString` callback into Java. |
 | Firmware glue | `wp34s_wrapper.c` / `wps34_wrapper.h` | `init_calculator()`, persistent-state load (`/data/data/<pkg>/wp34s.dat` via `get_datfile()` reading `/proc/self/cmdline`), stubs for serial/IR (`put_byte`, `open_port`, …), `xprocess_keycode()`. |
 | Patch overlays | `patch/PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff` | Adapt upstream firmware to Android (details §4). |
-| Build | `CMakeLists.txt`, `app/build.gradle`, `Makefile` | Gradle/AGP 8.10, compileSdk/targetSdk 35, minSdk 29, JVM 11; top-level Makefile wraps `patch/apply_patch` and `clean_patch`. |
+| Build | `CMakeLists.txt`, `app/build.gradle`, `Makefile` | Gradle 8.14.5 / AGP 8.13.2, compileSdk/targetSdk 35, minSdk 29, JVM 11; top-level Makefile wraps `patch/apply_patch` and `clean_patch`. |
 
 ### 3.1 Rendering pipeline
 
@@ -107,7 +107,7 @@ the redundancy is confusing (see §6, item 3).
 
 ## 5. Build system
 
-- **Primary:** Gradle with AGP 8.10.0, Gradle wrapper, config cache and
+- **Primary:** Gradle 8.14.5 with AGP 8.13.2, Gradle wrapper, config cache and
   parallel builds enabled; `externalNativeBuild` wired to the CMake script.
   Java only — the Kotlin plugin chain was removed as unused (2026-12-27).
 - **Legacy:** the top-level `Makefile` is a small helper: `prepare`

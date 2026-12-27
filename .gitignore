@@ -23,8 +23,6 @@ out/
 # Gradle files
 .gradle
 .gradle/
-gradle/
-!gradle/wrapper/gradle-wrapper.properties
 build/
 
 # Signing files
