@@ -28,6 +28,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.content.res.ColorStateList;
@@ -86,8 +87,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
         setContentView(new CalcView(this));
         setupSystemBars();
@@ -522,6 +521,8 @@ class CalcView extends View {
         settingsDialog = new AlertDialog.Builder(c)
                 .setTitle("Settings")
                 .setView(layout)
+                .setNeutralButton("Manual", (d, which) ->
+                        c.startActivity(new Intent(c, ManualActivity.class)))
                 .setPositiveButton("Close", null)
                 .create();
         settingsDialog.show();
@@ -530,6 +531,7 @@ class CalcView extends View {
 
     /* Calculator-style chrome for popups: grey background, orange title and buttons */
     private void styleDialog(AlertDialog dialog) {
+        DialogInsets.apply(dialog);
         float density = getResources().getDisplayMetrics().density;
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(20 * density);
@@ -542,9 +544,12 @@ class CalcView extends View {
             title.setTextColor(DIALOG_ACCENT);
             title.setTypeface(Typeface.DEFAULT_BOLD);
         }
-        Button close = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        if (close != null) {
-            close.setTextColor(DIALOG_ACCENT);
+        for (int which : new int[]{AlertDialog.BUTTON_POSITIVE,
+                AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
+            Button button = dialog.getButton(which);
+            if (button != null) {
+                button.setTextColor(DIALOG_ACCENT);
+            }
         }
     }
 

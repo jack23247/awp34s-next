@@ -2,4 +2,11 @@
 
     <!-- Base application theme. -->
 
+    <!-- Manual viewer popups: light list text on the grey calculator chrome
+         (the DayNight dialog theme would paint black entries here) -->
+    <style name="ManualDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:textColorPrimary">#EEEEEE</item>
+        <item name="android:textColorSecondary">#EEEEEE</item>
+    </style>
+
 </resources>

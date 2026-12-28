@@ -1,8 +1,13 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.apache.pdfbox:pdfbox:3.0.5' }
+}
+
 apply plugin: 'com.android.application'
 
 /* Optional release signing. Credentials come from WP34S_* environment
    variables or a keystore.properties file at the repo root (gitignored,
-   see BUILDING.md). Without them, assembleRelease stays unsigned. */
+   see doc/BUILDING.md). Without them, assembleRelease stays unsigned. */
 def keystoreProps = new Properties()
 def keystorePropsFile = rootProject.file('keystore.properties')
 if (keystorePropsFile.exists()) {
@@ -63,6 +68,105 @@ configurations.configureEach {
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
 }
+
+/* Bake the owner's manual from the firmware submodule at build time:
+   parse the printed table of contents, embed it as PDF outlines (so desktop
+   viewers show it too) and emit the TOC plus a per-page text index that the
+   in-app viewer uses for its TOC and search. Outputs live in build/, so the
+   8.7 MB PDF stays out of git. */
+def manualSrc = rootProject.file('wp34s/doc/Manual_wp_34s_3_1.pdf')
+def manualAssets = file("$buildDir/manual-assets")
+
+tasks.register('bakeManual') {
+    inputs.file manualSrc
+    outputs.dir manualAssets
+    doLast {
+        def doc = org.apache.pdfbox.Loader.loadPDF(manualSrc)
+        try {
+            def pages = doc.getNumberOfPages()
+            def raw = []
+            def index = []
+            for (int i = 1; i <= pages; i++) {
+                def st = new org.apache.pdfbox.text.PDFTextStripper()
+                st.setStartPage(i)
+                st.setEndPage(i)
+                def text = st.getText(doc)
+                raw << text
+                index << [p: i, t: text.replaceAll('\\s+', ' ').trim()]
+            }
+
+            /* Parse the printed contents pages: entries end in dot leaders
+               followed by the page number; wrapped titles accumulate in buf,
+               and text merged after a page number seeds the next entry. */
+            def dotre = ~/^(.*?)\s*(?:\.\s*){2,}\s*(\d{1,3})(?=[^0-9]*$)/
+            def linesAt = { int i -> raw[i - 1].split('\n').collect { it.trim() } }
+            int tocStart = (1..pages).find { i -> linesAt(i).any { it.contains('TABLE OF CONTENTS') } }
+            if (tocStart == null) {
+                throw new GradleException('manual: no TABLE OF CONTENTS page found')
+            }
+            def toc = []
+            def buf = ''
+            for (int p = tocStart; p <= pages; p++) {
+                def lines = linesAt(p)
+                if (p > tocStart && !lines.any { dotre.matcher(it).matches() }) {
+                    break
+                }
+                for (String line : lines) {
+                    if (!line || line.startsWith('WP 34S Owner')) {
+                        continue
+                    }
+                    if (line.contains('TABLE OF CONTENTS')) {
+                        buf = ''
+                        continue
+                    }
+                    def m = dotre.matcher(line)
+                    if (m.matches()) {
+                        def title = ((buf + ' ' + m.group(1)) as String).trim()
+                        buf = line.substring(m.end()).trim()
+                        if (title.size() > 2) {
+                            toc << [t: title, p: m.group(2) as int]
+                        }
+                    } else {
+                        buf = ((buf + ' ' + line) as String).trim()
+                    }
+                }
+            }
+            if (toc.size() < 20) {
+                throw new GradleException("manual: TOC parse yielded ${toc.size()} entries")
+            }
+            for (int i = 0; i < toc.size() - 1; i++) {
+                if (toc[i].p > toc[i + 1].p) {
+                    throw new GradleException('manual: TOC entries not monotonic')
+                }
+            }
+
+            def outline = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDDocumentOutline()
+            toc.each { e ->
+                def item = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem()
+                item.setTitle(e.t)
+                def dest = new org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination()
+                dest.setPage(doc.getPage(e.p - 1))
+                item.setDestination(dest)
+                outline.addLast(item)
+            }
+            doc.getDocumentCatalog().setDocumentOutline(outline)
+
+            manualAssets.mkdirs()
+            doc.save(new File(manualAssets, 'Manual_wp_34s_3_1.pdf'))
+            new File(manualAssets, 'manual_toc.json').text = groovy.json.JsonOutput.toJson(toc)
+            new File(manualAssets, 'manual_text.json').text = groovy.json.JsonOutput.toJson(index)
+            logger.lifecycle("baked manual: ${toc.size()} TOC entries, ${pages} pages indexed")
+        } finally {
+            doc.close()
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'bakeManual'
+}
+
+android.sourceSets.main.assets.srcDirs += manualAssets
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
