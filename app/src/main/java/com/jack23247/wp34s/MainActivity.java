@@ -158,7 +158,8 @@ class CalcView extends View {
     private static final int DEFAULT_BG_SHADE = 100;   /* 100 % = BORDER_COLOR */
     private static final int BG_SHADE_MAX = 200;
     private static final int DEFAULT_STRENGTH_PERCENT = 60;
-    private static final int VIBE_DURATION_MS = 25;
+    /* Below ~30 ms many devices do not render the pulse at all */
+    private static final int VIBE_DURATION_MS = 40;
     private static final long LONG_PRESS_MS = 600;
     private final SharedPreferences SETTINGS;
     private final Vibrator VIBRATOR;
@@ -376,7 +377,13 @@ class CalcView extends View {
     private void vibrateFeedback() {
         if (VIBRATOR != null && VIBRATOR.hasVibrator()) {
             int amplitude = 1 + Math.round(strengthPercent / 100f * 254);
-            VIBRATOR.vibrate(VibrationEffect.createOneShot(VIBE_DURATION_MS, amplitude));
+            /* createOneShot with a custom amplitude throws on vibrators
+               without amplitude control */
+            VibrationEffect effect = VIBRATOR.hasAmplitudeControl()
+                    ? VibrationEffect.createOneShot(VIBE_DURATION_MS, amplitude)
+                    : VibrationEffect.createOneShot(VIBE_DURATION_MS,
+                            VibrationEffect.DEFAULT_AMPLITUDE);
+            VIBRATOR.vibrate(effect);
         } else {
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         }
