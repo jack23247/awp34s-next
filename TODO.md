@@ -6,7 +6,6 @@ the additional features that may be added to the calculator.
 
 ## Surely
 
-- User manual support
 - Realtime clock emulator
 - Debugging display, showing the stack and/or registers
 
