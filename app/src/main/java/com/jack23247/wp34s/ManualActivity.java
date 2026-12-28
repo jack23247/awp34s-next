@@ -84,6 +84,7 @@ public class ManualActivity extends AppCompatActivity
         implements PdfPageView.OnPageChangedListener {
     private static final String MANUAL_ASSET = "Manual_wp_34s_3_1.pdf";
     private static final String PAGE_KEY = "page";
+    private static final String KEY_LAST_PAGE = "last_page";
 
     /* Settings dialog palette, same chrome as the calculator popups */
     private static final int DIALOG_BG = 0xFF333333;
@@ -145,7 +146,8 @@ public class ManualActivity extends AppCompatActivity
                 v -> showTocDialog()));
         top.addView(new Space(this), new LinearLayout.LayoutParams(gap, 1));
         starButton = iconButton(bookmarked(0) ? R.drawable.ic_bookmark
-                : R.drawable.ic_bookmark_outline, "Bookmark", v -> toggleBookmark());
+                : R.drawable.ic_bookmark_outline, "Bookmark",
+                v -> showBookmarkEditor(pageView.getPageIndex()));
         starButton.setOnLongClickListener(v -> {
             showBookmarksDialog();
             return true;
@@ -170,9 +172,8 @@ public class ManualActivity extends AppCompatActivity
         noteBanner.setPadding(notePad, notePad / 2, notePad, notePad / 2);
         noteBanner.setVisibility(View.GONE);
         noteBanner.setOnClickListener(v -> {
-            int idx = indexOfBookmark(bookmarks(), pageView.getPageIndex());
-            if (idx >= 0) {
-                showBookmarkEditor(idx);
+            if (bookmarked(pageView.getPageIndex())) {
+                showBookmarkEditor(pageView.getPageIndex());
             }
         });
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(
@@ -202,23 +203,29 @@ public class ManualActivity extends AppCompatActivity
 
         setContentView(root);
 
-        /* Keep the floating controls clear of the system bars; the page
-           view itself intentionally ignores them (edge-to-edge is enforced
-           on recent Android versions) */
+        /* Keep the floating controls clear of the system bars plus a small
+           edge margin; the page view itself intentionally ignores them
+           (edge-to-edge is enforced on recent Android versions) */
+        int edgePad = (int) (10 * getResources().getDisplayMetrics().density);
         ViewCompat.setOnApplyWindowInsetsListener(topCol, (v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), 0);
+            v.setPadding(insets.getSystemWindowInsetLeft() + edgePad,
+                    insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight() + edgePad, 0);
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.setOnApplyWindowInsetsListener(bottom, (v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), 0,
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            v.setPadding(insets.getSystemWindowInsetLeft() + edgePad, 0,
+                    insets.getSystemWindowInsetRight() + edgePad,
+                    insets.getSystemWindowInsetBottom());
             return WindowInsetsCompat.CONSUMED;
         });
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(
                 getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(false);
         bars.setAppearanceLightNavigationBars(false);
+        /* Dark system bars; some devices otherwise draw a light one */
+        getWindow().setStatusBarColor(0xFF1E1E1E);
+        getWindow().setNavigationBarColor(0xFF1E1E1E);
 
         try {
             renderer = new PdfRenderer(ParcelFileDescriptor.open(manualFile(),
@@ -229,8 +236,10 @@ public class ManualActivity extends AppCompatActivity
             return;
         }
 
+        /* Resume where the reader was left, even across activity restarts */
         int page = savedInstanceState != null
-                ? savedInstanceState.getInt(PAGE_KEY, 0) : 0;
+                ? savedInstanceState.getInt(PAGE_KEY, 0)
+                : BOOKMARKS.getInt(KEY_LAST_PAGE, 0);
         pageView.open(renderer, Math.min(page, renderer.getPageCount() - 1));
         pageView.setOnPageChangedListener(this);
         onPageChanged(pageView.getPageIndex());
@@ -238,16 +247,20 @@ public class ManualActivity extends AppCompatActivity
 
     @Override
     public void onPageChanged(int page) {
+        BOOKMARKS.edit().putInt(KEY_LAST_PAGE, page).apply();
         indicator.setText((page + 1) + " / " + (renderer != null ? renderer.getPageCount() : 0));
         if (starButton != null) {
             starButton.setImageResource(bookmarked(page) ? R.drawable.ic_bookmark
                     : R.drawable.ic_bookmark_outline);
         }
         if (noteBanner != null) {
+            /* The bookmark card is shown on every bookmarked page, note or
+               not; tapping it opens the editor */
             JSONObject bm = bookmarkFor(page);
-            String note = bm != null ? bm.optString("note", "") : "";
-            if (!note.isEmpty()) {
-                noteBanner.setText("★ " + bm.optString("title", "") + ": " + note);
+            if (bm != null) {
+                String note = bm.optString("note", "");
+                noteBanner.setText("★ " + bm.optString("title", "")
+                        + (note.isEmpty() ? "" : ": " + note));
                 noteBanner.setVisibility(View.VISIBLE);
             } else {
                 noteBanner.setVisibility(View.GONE);
@@ -361,22 +374,6 @@ public class ManualActivity extends AppCompatActivity
 
     private boolean bookmarked(int page) {
         return bookmarkFor(page) != null;
-    }
-
-    private void toggleBookmark() {
-        int page = pageView.getPageIndex();
-        JSONArray arr = bookmarks();
-        int idx = indexOfBookmark(arr, page);
-        if (idx >= 0) {
-            arr.remove(idx);
-        } else {
-            try {
-                arr.put(newBookmark(page, ""));
-            } catch (Exception ignored) {
-            }
-        }
-        saveBookmarks(arr);
-        onPageChanged(page);
     }
 
     private int indexOfBookmark(JSONArray arr, int page) {
@@ -511,19 +508,23 @@ public class ManualActivity extends AppCompatActivity
         if (lv != null) {
             lv.setOnItemLongClickListener((parent, v, position, id) -> {
                 dialog.dismiss();
-                showBookmarkEditor(position);
+                try {
+                    showBookmarkEditor(arr.getJSONObject(position).getInt("page"));
+                } catch (Exception ignored) {
+                }
                 return true;
             });
         }
     }
 
-    /* Rename a bookmark and/or add a note; also where it gets removed */
-    private void showBookmarkEditor(int index) {
+    /* Edit (or create) the bookmark of a page. Nothing is persisted unless
+       Save is pressed; cancelling a new bookmark leaves no trace */
+    private void showBookmarkEditor(int page) {
         JSONArray arr = bookmarks();
-        JSONObject entry;
-        try {
-            entry = arr.getJSONObject(index);
-        } catch (Exception e) {
+        int index = indexOfBookmark(arr, page);
+        boolean isNew = index < 0;
+        JSONObject entry = isNew ? newBookmark(page, "") : arr.optJSONObject(index);
+        if (entry == null) {
             return;
         }
         LinearLayout form = new LinearLayout(this);
@@ -547,27 +548,35 @@ public class ManualActivity extends AppCompatActivity
         noteField.setText(entry.optString("note", ""));
         form.addView(noteField);
 
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.ManualDialog)
-                .setTitle("Page " + (entry.optInt("page") + 1))
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.ManualDialog)
+                .setTitle("Page " + (page + 1))
                 .setView(form)
                 .setPositiveButton("Save", (d, which) -> {
                     try {
                         String title = titleField.getText().toString().trim();
                         entry.put("title", title.isEmpty()
-                                ? "Page " + (entry.getInt("page") + 1) : title);
+                                ? "Page " + (page + 1) : title);
                         entry.put("note", noteField.getText().toString().trim());
                     } catch (Exception ignored) {
+                    }
+                    if (isNew) {
+                        try {
+                            arr.put(entry);
+                        } catch (Exception ignored) {
+                        }
                     }
                     saveBookmarks(arr);
                     onPageChanged(pageView.getPageIndex());
                 })
-                .setNeutralButton("Delete", (d, which) -> {
-                    arr.remove(index);
-                    saveBookmarks(arr);
-                    onPageChanged(pageView.getPageIndex());
-                })
-                .setNegativeButton("Cancel", null)
-                .create();
+                .setNegativeButton("Cancel", null);
+        if (!isNew) {
+            builder.setNeutralButton("Delete", (d, which) -> {
+                arr.remove(index);
+                saveBookmarks(arr);
+                onPageChanged(pageView.getPageIndex());
+            });
+        }
+        AlertDialog dialog = builder.create();
         dialog.show();
         styleDialog(dialog);
     }
@@ -809,7 +818,9 @@ class PdfPageView extends View {
 
             @Override
             public boolean onDoubleTap(MotionEvent e) {
-                toggleZoom(e.getX(), e.getY());
+                /* Double tap resets to the default fit and position */
+                resetMatrix();
+                invalidate();
                 return true;
             }
         });
@@ -908,18 +919,6 @@ class PdfPageView extends View {
         pageBounds.set(0, 0, pageBitmap.getWidth(), pageBitmap.getHeight());
         matrix.mapRect(pageBounds);
         return pageBounds.left;
-    }
-
-    private void toggleZoom(float focusX, float focusY) {
-        if (currentScale > fitScale * 1.5f) {
-            resetMatrix();
-        } else {
-            float target = fitScale * 3f;
-            float applied = target / currentScale;
-            currentScale = target;
-            matrix.postScale(applied, applied, focusX, focusY);
-        }
-        invalidate();
     }
 
     @Override
