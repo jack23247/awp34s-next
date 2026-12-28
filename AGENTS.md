@@ -2,7 +2,7 @@
 
 ## Workflow
 
-- Consult `README.md` and `BUILDING.md` for project context; `REPORT.md` documents the architecture and known issues. Treat source code as the reference for current behavior.
+- Consult `README.md` and `doc/BUILDING.md` for project context. Treat source code as the reference for current behavior.
 - Inspect relevant code, patch files, configuration and Git status before making changes.
 - Work autonomously. Prefer focused changes, existing conventions and minimal dependencies.
 - Ask for clarification only when ambiguity materially affects requirements, architecture or data integrity.
@@ -13,7 +13,7 @@
 
 - The upstream WP 34s firmware is NOT vendored. It lives in the `wp34s/` git submodule — a mirror of SourceForge SVN where 1 revision = 1 commit = 1 tag — with the firmware sources under `wp34s/trunk/`. The pinned revision is recorded in `patch/WP34S_REVISION` and verified by `apply_patch`. Never commit prepared/copied firmware sources into `app/src/main/cpp/` — they are generated (gitignored). Never modify files inside the submodule working tree.
 - All modifications to upstream C code live exclusively in the patch overlays: `PATCH`, `lcd.c.diff`, `lcd.h.diff`, `makefile.diff`. Edit the patches (following `PROCEDURE`), never the fetched files directly. The mirror stores all text files as CRLF in the blobs; apply patches with `--ignore-whitespace` (as `apply_patch` does).
-- When changing patched upstream files, keep every patch hunk applicable to the pinned revision; re-run `./apply_patch` and `./clean_patch` to validate. To bump the firmware revision, follow "Upgrading the firmware revision" in `BUILDING.md` and commit the new submodule pointer, `WP34S_REVISION` and rebased overlays together.
+- When changing patched upstream files, keep every patch hunk applicable to the pinned revision; re-run `./apply_patch` and `./clean_patch` to validate. To bump the firmware revision, follow "Upgrading the firmware revision" in `doc/BUILDING.md` and commit the new submodule pointer, `WP34S_REVISION` and rebased overlays together.
 - Preserve the JNI contract: `MainActivity`/`CalcView` natives (`wp34sInit`, `wp34sGetLcdData`, `wp34sPutKey`) must stay in sync with `wp34s_android.cpp` and the Java-side signatures. `wp34sPutKey` takes a UI key index, `-1` for release and `-2` for the 100 ms stopwatch heartbeat; its return value signals "display needs refresh".
 - `LcdConstants.java` mirrors indices from the firmware's `lcd.h`. Any change to LCD layout or patch of `lcd.c`/`lcd.h` must be reflected there.
 - The 400-byte `dots[]` display buffer layout is a fixed contract between C and Java: 0–107 main digits (9 segments each), 108–127 exponent digits (7 each), 129–141 annunciators, 142–399 the 43×6 status matrix. Keep Java decoding and C rendering consistent.
@@ -86,6 +86,6 @@ git -c user.name="agent" \
 
 ## Completion
 
-Review the final diff and update `README.md`, `BUILDING.md` and `REPORT.md` where necessary.
+Review the final diff and update `README.md` and `doc/BUILDING.md` where necessary.
 
 Report changes, verification results, commits and outstanding limitations concisely. Never claim that failed or unexecuted checks passed.

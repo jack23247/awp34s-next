@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build a signed release APK.
 #
-# Signing material (see BUILDING.md): a keystore.properties file at the repo
+# Signing material (see doc/BUILDING.md): a keystore.properties file at the repo
 # root or WP34S_KEYSTORE / WP34S_STORE_PASSWORD / WP34S_KEY_ALIAS /
 # WP34S_KEY_PASSWORD environment variables. Never commit either.
 #
@@ -24,7 +24,7 @@ if [ ! -f "$APK" ]; then
 error: no signed APK was produced — signing material is not configured.
 
 Create keystore.properties at the repo root (or export the WP34S_* env
-vars); BUILDING.md has the format and a keytool example for a new keystore.
+vars); doc/BUILDING.md has the format and a keytool example for a new keystore.
 EOF
     exit 1
 fi

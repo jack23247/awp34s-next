@@ -90,4 +90,4 @@ Later refinements to the lcd port, kept as separate overlays:
   `./clean_patch && ./apply_patch`, then a full `./gradlew assembleDebug`.
   See `PROCEDURE` for the rebase procedure.
 - When bumping the firmware revision, update `WP34S_REVISION`, the submodule
-  pointer and the rebased overlays together (see `../BUILDING.md`).
+  pointer and the rebased overlays together (see `../doc/BUILDING.md`).
