@@ -39,7 +39,7 @@ mkdir -p build
 cp "$APK" "$ARTIFACT"
 # Push the tag first: gh release create would otherwise create a missing
 # tag from the default branch tip instead of our tagged commit
-REPO=$(git remote get-url origin | sed -E 's#^(https?://|git@)github\.com[:/]##; s/\.git$##')
+REPO=$(git remote get-url origin | sed -E 's#^(https?://|git@)github\.com[:/]##; s#\.git$##')
 git push origin "$TAG"
 gh release create "$TAG" "$ARTIFACT" \
     --repo "$REPO" --title "$TAG" --notes-file "$NOTES" --latest
