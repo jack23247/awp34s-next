@@ -34,10 +34,14 @@ trap 'rm -f "$NOTES"' EXIT
 ./release-notes.sh "$PREV" "$TAG" > "$NOTES"
 
 APK=app/build/outputs/apk/release/app-release.apk
+ARTIFACT=build/awp34s-$TAG.apk
+mkdir -p build
+cp "$APK" "$ARTIFACT"
 # Push the tag first: gh release create would otherwise create a missing
 # tag from the default branch tip instead of our tagged commit
+REPO=$(git remote get-url origin | sed -E 's#^(https?://|git@)github\.com[:/]##; s/\.git$##')
 git push origin "$TAG"
-gh release create "$TAG" "$APK#awp34s-$TAG.apk" \
-    --title "$TAG" --notes-file "$NOTES" --latest
+gh release create "$TAG" "$ARTIFACT" \
+    --repo "$REPO" --title "$TAG" --notes-file "$NOTES" --latest
 
-echo "Published: https://github.com/jack23247/awp34s/releases/tag/$TAG"
+echo "Published: https://github.com/$REPO/releases/tag/$TAG"
