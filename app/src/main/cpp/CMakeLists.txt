@@ -167,6 +167,12 @@ target_compile_options(wp34s PRIVATE
         -Wno-macro-redefined
 )
 
+# 16 KB page size support (required by Google Play for Android 15+);
+# NDK r28 defaults to this, r27 needs it explicitly
+target_link_options(wp34s PRIVATE
+        -Wl,-z,max-page-size=16384
+)
+
 # ANDROID is also defined by the NDK toolchain; INCLUDE_USER_MODE is
 # defined unconditionally by features.h. Both are kept explicit here.
 target_compile_definitions(wp34s PUBLIC
