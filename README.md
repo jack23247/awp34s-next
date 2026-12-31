@@ -84,5 +84,8 @@ See `doc/BUILDING.md` for details and the firmware revision policy.
 
 The code is released under the GPLv3 license.
 
+This project is developed with AI coding agents; see [AI_USAGE.md](AI_USAGE.md)
+for an honest breakdown of what was and was not AI-generated.
+
 This is a fork of [Pablo Martín Medrano's port](https://github.com/odkq/awp34s). Thanks to him and the original authors for their hard work!
 This fork includes modifications from [megatops' PR](https://github.com/odkq/awp34s/pull/7).
