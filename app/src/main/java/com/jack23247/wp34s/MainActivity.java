@@ -376,14 +376,19 @@ class CalcView extends View {
        platform default haptic when the device has no vibrator. */
     private void vibrateFeedback() {
         if (VIBRATOR != null && VIBRATOR.hasVibrator()) {
-            int amplitude = 1 + Math.round(strengthPercent / 100f * 254);
-            /* createOneShot with a custom amplitude throws on vibrators
-               without amplitude control */
-            VibrationEffect effect = VIBRATOR.hasAmplitudeControl()
-                    ? VibrationEffect.createOneShot(VIBE_DURATION_MS, amplitude)
-                    : VibrationEffect.createOneShot(VIBE_DURATION_MS,
-                            VibrationEffect.DEFAULT_AMPLITUDE);
-            VIBRATOR.vibrate(effect);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                int amplitude = 1 + Math.round(strengthPercent / 100f * 254);
+                /* createOneShot with a custom amplitude throws on vibrators
+                   without amplitude control */
+                VibrationEffect effect = VIBRATOR.hasAmplitudeControl()
+                        ? VibrationEffect.createOneShot(VIBE_DURATION_MS, amplitude)
+                        : VibrationEffect.createOneShot(VIBE_DURATION_MS,
+                                VibrationEffect.DEFAULT_AMPLITUDE);
+                VIBRATOR.vibrate(effect);
+            } else {
+                /* Pre-Oreo: the strength setting is not supported */
+                VIBRATOR.vibrate(VIBE_DURATION_MS);
+            }
         } else {
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         }

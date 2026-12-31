@@ -22,7 +22,7 @@ android {
     ndkVersion '27.2.12479018'
     defaultConfig {
         applicationId "com.jack23247.wp34s"
-        minSdk 29
+        minSdk 21
         targetSdkVersion 35
         versionCode 6
         versionName "1.0.0-rc1"
