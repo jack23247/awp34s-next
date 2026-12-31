@@ -63,6 +63,7 @@ import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -565,12 +566,21 @@ class CalcView extends View {
         Button feedback = new Button(c);
         feedback.setText("Report a problem");
         for (Button b : new Button[]{reset, feedback}) {
+            /* Chip style matching the other popup buttons; a plain
+               transparent Button loses its insets and misaligns */
+            GradientDrawable chip = new GradientDrawable();
+            chip.setColor(DIALOG_BUTTON_BG);
+            chip.setCornerRadius(12 * density);
+            b.setBackground(chip);
             b.setTextColor(accent);
-            b.setBackgroundColor(Color.TRANSPARENT);
-            b.setTextSize(14);
             actions.addView(b, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
+        /* Half a gap on each inner edge so the chips do not touch */
+        ((LinearLayout.LayoutParams) reset.getLayoutParams())
+                .setMarginEnd(gap / 2);
+        ((LinearLayout.LayoutParams) feedback.getLayoutParams())
+                .setMarginStart(gap / 2);
         reset.setOnClickListener(v -> {
             hapticEnabled = true;
             strengthPercent = DEFAULT_STRENGTH_PERCENT;
@@ -593,18 +603,38 @@ class CalcView extends View {
             applyBgShade();
         });
         feedback.setOnClickListener(v -> {
-            try {
-                c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
-                        "https://github.com/jack23247/awp34s-next/issues")));
-            } catch (ActivityNotFoundException e) {
-                Log.e("WP34S.MainActivity", "no browser for feedback URL", e);
+            AlertDialog confirm = new AlertDialog.Builder(c)
+                    .setTitle("Report a problem")
+                    .setMessage("Open the GitHub page jack23247/awp34s-next"
+                            + " to report a problem?")
+                    .setPositiveButton("Open", (d, which) -> {
+                        try {
+                            c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                                    "https://github.com/jack23247/awp34s-next/issues")));
+                        } catch (ActivityNotFoundException e) {
+                            Log.e("WP34S.MainActivity", "no browser for feedback URL", e);
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .create();
+            confirm.show();
+            styleDialog(confirm);
+            TextView msg = confirm.findViewById(android.R.id.message);
+            if (msg != null) {
+                msg.setTextColor(DIALOG_TEXT);
             }
         });
         layout.addView(actions, spaced(gap));
 
+        /* The content overflows the screen in landscape; make it scrollable */
+        ScrollView scroll = new ScrollView(c);
+        scroll.addView(layout, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+
         settingsDialog = new AlertDialog.Builder(c)
                 .setTitle("Settings")
-                .setView(layout)
+                .setView(scroll)
                 .setNeutralButton("Manual", (d, which) ->
                         c.startActivity(new Intent(c, ManualActivity.class)))
                 .setPositiveButton("Close", null)
