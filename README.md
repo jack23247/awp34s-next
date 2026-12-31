@@ -4,6 +4,19 @@ WP 34s Calculator Port to Android
 
 <img src="doc/screenshots/calc-vers.jpg" alt="Portrait" width="220"/> <img src="doc/screenshots/calc-landscape.jpg" alt="Landscape" width="420"/>
 
+## Device support
+
+- **Minimum:** Android 5.0 (API 21). The manual viewer uses the platform
+  `PdfRenderer`, which is also the floor of our AndroidX dependencies.
+- **Targets:** Android 15 (API 35), including its edge-to-edge and
+  16 KB page size requirements; the native libraries are 16 KB-aligned
+  as required by Google Play.
+- **ABIs:** arm64-v8a, armeabi-v7a, x86, x86_64.
+- Haptic feedback strength needs Android 8.0 (API 26); older devices
+  vibrate at the default strength.
+- Adaptive launcher icons on Android 8.0+, classic icons below that.
+- Verified on emulators from API 24 (AOSP 7.0) up to API 35.
+
 ## Using the calculator
 
 In portrait mode, the on-screen keyboard reproduces the original WP 34s layout. In landscape mode, we implemented a new layout based on the HP 15c.
