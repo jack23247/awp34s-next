@@ -42,9 +42,12 @@ Long-press anywhere on the LCD to open the stack popup:
 
 Long-press the model label ("34s RPN SCIENTIFIC") to open Settings:
 
-- **Haptic feedback** on/off with adjustable strength.
-- **Border size** and **background** tint for the LCD rendering.
+- **Haptic feedback** on/off with a logarithmic strength slider; dragging
+  the strength below the threshold switches haptics off.
+- **Border size** (up to 30 %) and **background** tint for the LCD rendering.
 - **MANUAL** button opens the integrated owner's manual viewer.
+- **Reset defaults** restores all options; **Report a problem** opens the
+  GitHub issue tracker.
 
 ## The manual viewer
 

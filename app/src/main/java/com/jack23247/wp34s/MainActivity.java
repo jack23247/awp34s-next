@@ -25,6 +25,7 @@ package com.jack23247.wp34s;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -42,6 +43,7 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -155,9 +157,14 @@ class CalcView extends View {
     private static final String KEY_BORDER = "border_percent";
     private static final String KEY_BG_SHADE = "background_shade";
     private static final int DEFAULT_BORDER_PERCENT = 2;
+    private static final int BORDER_MAX_PERCENT = 30;
     private static final int DEFAULT_BG_SHADE = 100;   /* 100 % = BORDER_COLOR */
     private static final int BG_SHADE_MAX = 200;
     private static final int DEFAULT_STRENGTH_PERCENT = 60;
+    /* Strength slider position -> vibration amplitude is logarithmic;
+       below this position haptics are considered off */
+    private static final int HAPTIC_MIN_PERCENT = 5;
+    private static final float STRENGTH_CURVE_BASE = 30f;
     /* Below ~30 ms many devices do not render the pulse at all */
     private static final int VIBE_DURATION_MS = 40;
     private static final long LONG_PRESS_MS = 600;
@@ -198,7 +205,8 @@ class CalcView extends View {
         SETTINGS = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         hapticEnabled = SETTINGS.getBoolean(KEY_HAPTIC, true);
         strengthPercent = SETTINGS.getInt(KEY_STRENGTH, DEFAULT_STRENGTH_PERCENT);
-        borderPercent = SETTINGS.getInt(KEY_BORDER, DEFAULT_BORDER_PERCENT);
+        borderPercent = Math.min(BORDER_MAX_PERCENT,
+                SETTINGS.getInt(KEY_BORDER, DEFAULT_BORDER_PERCENT));
         bgShadePercent = Math.min(BG_SHADE_MAX, SETTINGS.getInt(KEY_BG_SHADE, DEFAULT_BG_SHADE));
         applyBgShade();
 
@@ -372,12 +380,26 @@ class CalcView extends View {
         invalidate();
     }
 
+    /* Slider position -> vibration amplitude on a log curve, so the low
+       range (barely perceptible taps) gets fine-grained control.
+       Returns 0 below the haptic threshold. */
+    private int strengthAmplitude() {
+        if (strengthPercent < HAPTIC_MIN_PERCENT) {
+            return 0;
+        }
+        double curve = Math.pow(STRENGTH_CURVE_BASE, strengthPercent / 100.0);
+        return Math.round(254f * (float) ((curve - 1) / (STRENGTH_CURVE_BASE - 1)));
+    }
+
     /* Key-press vibration at the configured strength; falls back to the
        platform default haptic when the device has no vibrator. */
     private void vibrateFeedback() {
+        int amplitude = strengthAmplitude();
+        if (amplitude <= 0) {
+            return;
+        }
         if (VIBRATOR != null && VIBRATOR.hasVibrator()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                int amplitude = 1 + Math.round(strengthPercent / 100f * 254);
                 /* createOneShot with a custom amplitude throws on vibrators
                    without amplitude control */
                 VibrationEffect effect = VIBRATOR.hasAmplitudeControl()
@@ -425,12 +447,10 @@ class CalcView extends View {
         SeekBar strength = new SeekBar(c);
         strength.setMax(100);
         strength.setProgress(strengthPercent);
-        strength.setEnabled(hapticEnabled);
         strength.setProgressTintList(accent);
         strength.setThumbTintList(accent);
         haptic.setOnCheckedChangeListener((v, checked) -> {
             hapticEnabled = checked;
-            strength.setEnabled(checked);
             SETTINGS.edit().putBoolean(KEY_HAPTIC, checked).apply();
             if (checked) {
                 vibrateFeedback();
@@ -445,6 +465,13 @@ class CalcView extends View {
                 strengthLabel.setText("Strength: " + progress + "%");
                 strengthPercent = progress;
                 SETTINGS.edit().putInt(KEY_STRENGTH, progress).apply();
+                /* Dragging below the threshold disables haptics (the slider
+                   stays enabled so it can be dragged back up) */
+                if (progress < HAPTIC_MIN_PERCENT) {
+                    haptic.setChecked(false);
+                } else if (!hapticEnabled) {
+                    haptic.setChecked(true);
+                }
             }
 
             @Override
@@ -470,7 +497,7 @@ class CalcView extends View {
         borderLabel.setText("Border size: " + borderPercent + "%");
         borderLabel.setTextColor(DIALOG_TEXT);
         SeekBar border = new SeekBar(c);
-        border.setMax(10);
+        border.setMax(BORDER_MAX_PERCENT);
         border.setProgress(borderPercent);
         border.setProgressTintList(accent);
         border.setThumbTintList(accent);
@@ -529,6 +556,51 @@ class CalcView extends View {
 
         layout.addView(bgLabel, spaced(gap));
         layout.addView(bg, spaced(gap * 2));
+
+        /* Reset defaults and feedback row */
+        LinearLayout actions = new LinearLayout(c);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button reset = new Button(c);
+        reset.setText("Reset defaults");
+        Button feedback = new Button(c);
+        feedback.setText("Report a problem");
+        for (Button b : new Button[]{reset, feedback}) {
+            b.setTextColor(accent);
+            b.setBackgroundColor(Color.TRANSPARENT);
+            b.setTextSize(14);
+            actions.addView(b, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        }
+        reset.setOnClickListener(v -> {
+            hapticEnabled = true;
+            strengthPercent = DEFAULT_STRENGTH_PERCENT;
+            borderPercent = DEFAULT_BORDER_PERCENT;
+            bgShadePercent = DEFAULT_BG_SHADE;
+            SETTINGS.edit()
+                    .putBoolean(KEY_HAPTIC, hapticEnabled)
+                    .putInt(KEY_STRENGTH, strengthPercent)
+                    .putInt(KEY_BORDER, borderPercent)
+                    .putInt(KEY_BG_SHADE, bgShadePercent)
+                    .apply();
+            haptic.setChecked(true);
+            strength.setProgress(strengthPercent);
+            strengthLabel.setText("Strength: " + strengthPercent + "%");
+            border.setProgress(borderPercent);
+            borderLabel.setText("Border size: " + borderPercent + "%");
+            bg.setProgress(bgShadePercent);
+            bgLabel.setText("Background: " + bgShadePercent + "%");
+            updateViewRect();
+            applyBgShade();
+        });
+        feedback.setOnClickListener(v -> {
+            try {
+                c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                        "https://github.com/jack23247/awp34s-next/issues")));
+            } catch (ActivityNotFoundException e) {
+                Log.e("WP34S.MainActivity", "no browser for feedback URL", e);
+            }
+        });
+        layout.addView(actions, spaced(gap));
 
         settingsDialog = new AlertDialog.Builder(c)
                 .setTitle("Settings")
