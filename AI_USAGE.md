@@ -14,8 +14,8 @@ firmware patch machinery in `patch/`, the manual viewer, the documentation
 and the release tooling.
 
 The agents run on the OpenCode harness with large language models. The
-repository does not record which specific model was used in each session, and
-different models may have been involved over time.
+repository does not record which specific model was used in each session, but
+the majority of the work has been done by Qwen4 35B A3B GGUF.
 
 ## What was not written by AI
 
