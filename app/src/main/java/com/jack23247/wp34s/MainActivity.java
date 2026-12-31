@@ -181,6 +181,24 @@ class CalcView extends View {
     private AlertDialog stackDialog;
     private final Runnable SHOW_STACK = this::showStackDialog;
 
+    /* Typematic: holding the up/down arrow keys repeats them for fast
+       menu scrolling. The firmware executes a key on release, so every
+       repeat sends a release/press pair; the final UP flushes the last
+       pending press through the existing wp34sPutKey(-1). */
+    private static final int TYPEMATIC_START_MS = 400;
+    private static final int TYPEMATIC_RATE_MS = 100;
+    private static final int TYPEMATIC_KEY_UP = 24;
+    private static final int TYPEMATIC_KEY_DOWN = 29;
+    private int typematicKey;
+    private final Runnable TYPEMATIC_TICK = new Runnable() {
+        @Override
+        public void run() {
+            wp34sPutKey(-1);
+            wp34sPutKey(typematicKey);
+            postDelayed(TYPEMATIC_TICK, TYPEMATIC_RATE_MS);
+        }
+    };
+
     private final Paint PRESSED_PAINT;
     private boolean showPressed = false;
     /* Draw-time scratch objects, reused across frames to keep onDraw
@@ -1049,6 +1067,10 @@ class CalcView extends View {
                         vibrateFeedback();
                     }
                     wp34sPutKey(curKey);
+                    if (curKey == TYPEMATIC_KEY_UP || curKey == TYPEMATIC_KEY_DOWN) {
+                        typematicKey = curKey;
+                        postDelayed(TYPEMATIC_TICK, TYPEMATIC_START_MS);
+                    }
                 } else if (lcdRect().contains((int) e.getX(), (int) e.getY())) {
                     /* Long-press on the LCD opens the stack view */
                     postDelayed(SHOW_STACK, LONG_PRESS_MS);
@@ -1065,6 +1087,8 @@ class CalcView extends View {
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(SHOW_SETTINGS);
                 removeCallbacks(SHOW_STACK);
+                removeCallbacks(TYPEMATIC_TICK);
+                typematicKey = 0;
                 showPressed = false;
                 invalidate();
                 Log.i("WP34S.MainActivity", "action up");
@@ -1082,6 +1106,7 @@ class CalcView extends View {
         super.onDetachedFromWindow();
         removeCallbacks(SHOW_SETTINGS);
         removeCallbacks(SHOW_STACK);
+        removeCallbacks(TYPEMATIC_TICK);
         if (settingsDialog != null) {
             settingsDialog.dismiss();
         }
