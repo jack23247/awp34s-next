@@ -1,0 +1,14 @@
+WP 34s is a free and open source port of the classic WP 34s RPN scientific calculator to Android, built on the original open firmware.
+
+Everything works like on the real calculator: RPN data entry, the full instruction set, programming mode and automatic state save/restore across sessions.
+
+In portrait mode the on-screen keyboard reproduces the original WP 34s layout. In landscape mode a new layout inspired by the HP 15c is used.
+
+Features:
+
+* Stack / register view — long-press the LCD to inspect X, Y, Z and T (plus A–D in 8-register mode), copy register values to the clipboard, and paste clipboard text back onto the stack.
+* Integrated owner's manual — table of contents, full-text search, jump to page and bookmarks with notes, all fully offline.
+* Settings for haptic feedback strength, LCD border size and background tint.
+* Private by design: no ads, no tracking, no analytics, and no permissions beyond vibration.
+
+This app is a fork of the awp34s port by Pablo Martín Medrano and is released under the GNU General Public License v3 or later.
