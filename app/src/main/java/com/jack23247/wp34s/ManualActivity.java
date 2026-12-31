@@ -37,6 +37,7 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.ContextThemeWrapper;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -102,6 +103,7 @@ public class ManualActivity extends AppCompatActivity
     private ImageButton starButton;
     private ImageButton prevButton;
     private ImageButton nextButton;
+    private LinearLayout bottomBar;
     private SharedPreferences BOOKMARKS;
     private JSONArray tocCache;
     private JSONArray textCache;
@@ -185,19 +187,16 @@ public class ManualActivity extends AppCompatActivity
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        /* Bottom overlay: page turning at the edges */
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setOrientation(LinearLayout.HORIZONTAL);
-        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        /* Bottom overlay: page turning; placement depends on orientation */
+        bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomBar.setGravity(Gravity.CENTER_VERTICAL);
         prevButton = iconButton(R.drawable.ic_chevron_left, "Previous page",
                 v -> pageView.stepPage(-1));
-        bottom.addView(prevButton);
-        bottom.addView(new Space(this), new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         nextButton = iconButton(R.drawable.ic_chevron_right, "Next page",
                 v -> pageView.stepPage(1));
-        bottom.addView(nextButton);
-        root.addView(bottom, new FrameLayout.LayoutParams(
+        layoutNavButtons();
+        root.addView(bottomBar, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -213,7 +212,7 @@ public class ManualActivity extends AppCompatActivity
                     insets.getSystemWindowInsetRight() + edgePad, 0);
             return WindowInsetsCompat.CONSUMED;
         });
-        ViewCompat.setOnApplyWindowInsetsListener(bottom, (v, insets) -> {
+        ViewCompat.setOnApplyWindowInsetsListener(bottomBar, (v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft() + edgePad, 0,
                     insets.getSystemWindowInsetRight() + edgePad,
                     insets.getSystemWindowInsetBottom());
@@ -291,6 +290,34 @@ public class ManualActivity extends AppCompatActivity
                 new android.content.res.ColorStateList(
                         new int[][]{{android.R.attr.state_pressed}}, new int[]{0x33FFFFFF}),
                 fill, null);
+    }
+
+    /* Portrait: both page-turn buttons grouped at the left edge for
+       one-thumb use; landscape: spread to the bottom corners */
+    private void layoutNavButtons() {
+        if (bottomBar == null || prevButton == null || nextButton == null) {
+            return;
+        }
+        bottomBar.removeAllViews();
+        boolean portrait = getResources().getConfiguration().orientation
+                != Configuration.ORIENTATION_LANDSCAPE;
+        bottomBar.addView(prevButton);
+        if (portrait) {
+            bottomBar.addView(new Space(this), new LinearLayout.LayoutParams(
+                    (int) (8 * getResources().getDisplayMetrics().density), 1));
+            bottomBar.addView(nextButton);
+        }
+        bottomBar.addView(new Space(this), new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (!portrait) {
+            bottomBar.addView(nextButton);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        layoutNavButtons();
     }
 
     /* Icon button for the floating toolbar rows: fixed square so the
@@ -415,7 +442,7 @@ public class ManualActivity extends AppCompatActivity
     }
 
     private void showSearchDialog() {
-        EditText input = new EditText(this);
+        EditText input = new EditText(dialogViewContext());
         input.setTextColor(DIALOG_TEXT);
         input.setHintTextColor(0xFF888888);
         input.setHint("Search the manual");
@@ -532,14 +559,14 @@ public class ManualActivity extends AppCompatActivity
         int hPad = (int) (24 * getResources().getDisplayMetrics().density);
         form.setPadding(hPad, hPad / 2, hPad, 0);
 
-        EditText titleField = new EditText(this);
+        EditText titleField = new EditText(dialogViewContext());
         titleField.setHint("Title");
         titleField.setTextColor(DIALOG_TEXT);
         titleField.setHintTextColor(0xFF888888);
         titleField.setText(entry.optString("title", ""));
         form.addView(titleField);
 
-        EditText noteField = new EditText(this);
+        EditText noteField = new EditText(dialogViewContext());
         noteField.setHint("Note");
         noteField.setTextColor(DIALOG_TEXT);
         noteField.setHintTextColor(0xFF888888);
@@ -611,7 +638,7 @@ public class ManualActivity extends AppCompatActivity
 
     /* Tapping the page counter jumps straight to a page number */
     private void showGoToPageDialog() {
-        EditText input = new EditText(this);
+        EditText input = new EditText(dialogViewContext());
         input.setTextColor(DIALOG_TEXT);
         input.setHintTextColor(0xFF888888);
         input.setHint("Page number");
@@ -689,6 +716,13 @@ public class ManualActivity extends AppCompatActivity
     }
 
     /* Calculator-style chrome for popups: grey background, orange accents */
+    /* EditTexts must be constructed with the dialog theme: under the
+       activity theme their underlines and cursors pick up the default
+       teal accent instead of the orange chrome */
+    private Context dialogViewContext() {
+        return new ContextThemeWrapper(this, R.style.ManualDialog);
+    }
+
     private void styleDialog(AlertDialog dialog) {
         DialogInsets.apply(dialog);
         float density = getResources().getDisplayMetrics().density;

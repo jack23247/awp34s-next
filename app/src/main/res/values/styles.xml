@@ -3,10 +3,16 @@
     <!-- Base application theme. -->
 
     <!-- Manual viewer popups: light list text on the grey calculator chrome
-         (the DayNight dialog theme would paint black entries here) -->
+         (the DayNight dialog theme would paint black entries here).
+         The accent tints EditText underlines, cursors and selection handles
+         to match the orange chrome. -->
     <style name="ManualDialog" parent="Theme.AppCompat.Dialog.Alert">
         <item name="android:textColorPrimary">#EEEEEE</item>
         <item name="android:textColorSecondary">#EEEEEE</item>
+        <item name="colorAccent">#FFBB33</item>
+        <item name="android:colorAccent">#FFBB33</item>
+        <item name="android:colorControlActivated">#FFBB33</item>
+        <item name="android:colorControlNormal">#BBBBBB</item>
     </style>
 
 </resources>
