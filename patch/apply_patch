@@ -26,10 +26,20 @@ if [ ! -d "$SRC" ]; then
     exit 1
 fi
 
-# The submodule must be checked out at the pinned revision
-ACTUAL=$(git -C "$MIRROR" describe --tags --exact-match HEAD 2>/dev/null || echo unknown)
-if [ "$ACTUAL" != "$REV" ]; then
-    echo "error: wp34s submodule is at '$ACTUAL', expected '$REV'." >&2
+# The submodule must be checked out at the revision pinned by the
+# superproject. Compare against the recorded gitlink first (works on
+# shallow clones without tags), then verify the pinned tag when it is
+# resolvable locally.
+GITLINK=$(git rev-parse "HEAD:wp34s" 2>/dev/null || echo unknown)
+ACTUAL=$(git -C "$MIRROR" rev-parse HEAD 2>/dev/null || echo unknown)
+if [ "$ACTUAL" != "$GITLINK" ]; then
+    echo "error: wp34s submodule is at '$ACTUAL', but this repository pins '$GITLINK'." >&2
+    echo "       Fix with: git submodule update --init wp34s" >&2
+    exit 1
+fi
+PINNED=$(git -C "$MIRROR" rev-list -n1 "$REV" 2>/dev/null || true)
+if [ -n "$PINNED" ] && [ "$PINNED" != "$ACTUAL" ]; then
+    echo "error: wp34s submodule is at '$ACTUAL', expected '$REV' ($PINNED)." >&2
     echo "       Fix with: git -C wp34s checkout $REV" >&2
     exit 1
 fi
