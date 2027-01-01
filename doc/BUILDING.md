@@ -30,17 +30,28 @@ git submodule update --init
 
 ## Preparing and building
 
+The Gradle build prepares the firmware sources on its own: the
+`prepareFirmware` task runs `patch/apply_patch` whenever the submodule
+revision or the patch overlays change (state tracked in a stamp under
+`app/build/`). A fresh clone therefore only needs:
+
+```bash
+git submodule update --init
+./gradlew assembleDebug
+```
+
+The APK ends up in `app/build/outputs/apk/debug/`. Android Studio works
+as usual: open the project and hit Build — the firmware preparation runs
+inside the build.
+
+To prepare manually, e.g. while iterating on the patch overlays:
+
 ```bash
 cd patch
 ./apply_patch        # copies firmware sources, runs the code generators,
                      # applies the Android patch overlays
 cd ..
-./gradlew assembleDebug
 ```
-
-The APK ends up in `app/build/outputs/apk/debug/`. Android Studio works
-as usual: open the project, run `apply_patch` once from its terminal,
-then Build.
 
 `apply_patch` also replaces the generated `revision.h`: the upstream
 `create_revision` generator asks `svnversion`/`git-svn` for the build

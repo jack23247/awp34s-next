@@ -83,9 +83,10 @@ beside the page, and the controls float as chips over the page.
 You'll need Android Studio and a host C toolchain (the firmware build runs code generators).
 
 1. Get the firmware submodule: `git submodule update --init` (or clone with `--recursive`)
-2. Navigate to `patch/` with the integrated terminal and run `./apply_patch`
-3. Build the application
-4. Profit
+2. Build the application — the Gradle build prepares the firmware sources
+   automatically: the `prepareFirmware` task runs `patch/apply_patch`
+   whenever the submodule revision or the patch overlays change
+3. Profit
 
 The `bakeManual` Gradle task runs automatically before debug builds: it
 copies the manual PDF from the firmware submodule, bakes the table of
