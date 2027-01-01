@@ -194,7 +194,11 @@ class CalcView extends View {
         @Override
         public void run() {
             wp34sPutKey(-1);
-            wp34sPutKey(typematicKey);
+            /* Refresh the LCD here: the heartbeat returns -1 unless the
+               stopwatch runs, so it never redraws during a held key */
+            if (wp34sPutKey(typematicKey) == 0) {
+                invalidate();
+            }
             postDelayed(TYPEMATIC_TICK, TYPEMATIC_RATE_MS);
         }
     };
