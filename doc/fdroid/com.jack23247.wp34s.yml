@@ -1,0 +1,38 @@
+Categories:
+  - Calculator
+  - Science & Education
+License: GPL-3.0-or-later
+SourceCode: https://github.com/jack23247/awp34s-next
+IssueTracker: https://github.com/jack23247/awp34s-next/issues
+Summary: RPN scientific calculator — a port of the classic WP 34s hardware
+
+RepoType: git
+Repo: https://github.com/jack23247/awp34s-next.git
+
+Builds:
+  - versionName: '1.0.0'
+    versionCode: 8
+    commit: 1.0.0
+    submodules: true
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: 'app/build.gradle|versionCode (\d+)|.|versionName "([^"]+)"'
+CurrentVersion: '1.0.0'
+CurrentVersionCode: 8
+
+MaintainerNotes: |-
+  The build needs the git submodule wp34s/ (a SourceForge SVN mirror pinned at
+  r3928). The Gradle task prepareFirmware runs patch/apply_patch automatically
+  whenever the submodule revision or the patch overlays change, so a plain
+  `gradlew assembleRelease` is self-contained on a fresh clone. The firmware
+  code generators need a host C toolchain in the build environment.
+  Native build: NDK 27.2 + CMake; AGP 9.5.3, Gradle 9.6, minSdk 29,
+  targetSdk 35. assembleRelease stays unsigned without local signing
+  material; F-Droid signs with its own key as usual.
+  App title, summary, description, screenshots and icon are read from
+  fastlane/metadata/android/en-US/ inside the repo.
+  Upstream firmware and the bundled owner's manual are GPL (wp34s/trunk/
+  COPYING); the app code is GPL-3.0-or-later (LICENSE).
