@@ -162,8 +162,60 @@ tasks.register('bakeManual') {
     }
 }
 
+/* Prepare the firmware sources from the wp34s/ submodule before native
+   builds, so fresh clones (F-Droid, CI) never need a manual apply_patch
+   run. Skipped while the submodule HEAD and the patch overlays are
+   unchanged since the last preparation (stamp in the build dir). */
+def wp34sDir = rootProject.file('wp34s')
+def firmwareDir = rootProject.file('patch')
+def firmwareStamp = file("$buildDir/firmware-prepared")
+
+def gitHead = { File dir ->
+    def p = new ProcessBuilder(['git', '-C', dir.absolutePath, 'rev-parse', 'HEAD'])
+            .redirectErrorStream(true).start()
+    def out = new String(p.inputStream.readAllBytes()).trim()
+    p.waitFor()
+    return p.exitValue() == 0 ? out : null
+}
+
+def overlaysHash = {
+    def md = java.security.MessageDigest.getInstance('SHA-256')
+    def names = ['apply_patch', 'PATCH', 'lcd.c.diff', 'lcd.h.diff', 'makefile.diff',
+                 'WP34S_REVISION', 'SVN_MANIFEST']
+    names.each { name ->
+        def f = new File(firmwareDir, name)
+        md.update(name.getBytes('UTF-8'))
+        md.update(f.getBytes())
+    }
+    return md.digest().encodeHex().toString()
+}
+
+tasks.register('prepareFirmware', Exec) {
+    description = 'Copy the pinned WP 34s firmware sources and apply the patch overlays (patch/apply_patch).'
+    workingDir = firmwareDir
+    commandLine = ['bash', './apply_patch']
+    onlyIf {
+        def head = gitHead(wp34sDir)
+        // Missing submodule: run anyway so apply_patch prints the fix hint.
+        if (head == null) return true
+        return !(firmwareStamp.exists() && firmwareStamp.text == "$head ${overlaysHash()}")
+    }
+    doLast {
+        firmwareStamp.text = "${gitHead(wp34sDir)} ${overlaysHash()}"
+        logger.lifecycle('prepareFirmware: firmware sources prepared')
+    }
+}
+
 tasks.named('preBuild') {
-    dependsOn 'bakeManual'
+    dependsOn 'bakeManual', 'prepareFirmware'
+}
+
+// Order guarantee: the native build must not start before the firmware
+// sources exist, whatever AGP's task graph does between variants.
+tasks.configureEach { t ->
+    if (t.name.startsWith('externalNativeBuild') || t.name.startsWith('buildCMake') || t.name.startsWith('configureCMake')) {
+        t.dependsOn 'prepareFirmware'
+    }
 }
 
 android.sourceSets.main.assets.srcDirs += manualAssets
