@@ -7,8 +7,7 @@ app/src/main/cpp/decNumber: patch/apply_patch patch/WP34S_REVISION
 prepare: app/src/main/cpp/decNumber
 
 clean:
-	cd patch && ./clean_patch
-	-rm -fR app/build app/.cxx .gradle
+	./clean.sh
 
 signed:
 	./build-signed
